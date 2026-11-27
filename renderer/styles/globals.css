@@ -1,0 +1,198 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Studio Blue — Light. 4-level surfaces: chrome shell -> background canvas -> card panel -> panel-2 inset surface.
+       Slightly gray canvas lets white panels "float", creating hierarchy via tonal steps rather than hard borders. */
+    --background: 220 20% 97%;
+    --foreground: 213 30% 13%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 213 30% 13%;
+
+    /* Application chrome surface (nav rail + top bar + status bar) */
+    --chrome: 216 17% 94%;
+
+    /* Panel inset surface: table header / strip / thumbnail base / kbd, etc. */
+    --panel-2: 220 27% 98%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 213 30% 13%;
+
+    /* Brand primary: Studio Blue #1668dc (>= AA with white text) */
+    --primary: 215 82% 47%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 216 20% 95%;
+    --secondary-foreground: 213 20% 24%;
+
+    --muted: 214 21% 92%;
+    --muted-foreground: 213 15% 36%;
+
+    /* Tertiary text t3: only for auxiliary info like placeholders / kbd / timestamps;
+       must not carry body content (content layer uses at least muted-foreground to preserve AA) */
+    --faint: 216 12% 54%;
+
+    --accent: 213 26% 93%;
+    --accent-foreground: 213 20% 24%;
+
+    --destructive: 0 72% 46%;
+    --destructive-foreground: 0 0% 100%;
+
+    /* Status color semantics: success/warning/error/info (soft backgrounds use /10 opacity utility).
+       Light values calibrated for small text: >= 4.5:1 on white background */
+    --success: 140 75% 30%;
+    --success-foreground: 0 0% 100%;
+    --warning: 27 92% 37%;
+    --warning-foreground: 0 0% 100%;
+    --info: 200 95% 36%;
+    --info-foreground: 0 0% 100%;
+
+    --border: 216 22% 91%;
+    /* Strong border: segmented controls / inputs / dashed dropzones */
+    --border-strong: 213 22% 84%;
+    --input: 213 22% 84%;
+    --ring: 215 82% 47%;
+
+    --radius: 0.625rem;
+
+    /* Spacing variables for responsive design */
+    --spacing-form-gap: 1rem;
+    --spacing-fieldset-padding: 1rem;
+    --spacing-card-padding: 0.5rem;
+  }
+
+  .dark {
+    /* Studio Blue — Dark. Neutral steps with a cool slight-blue tint (avoids muddy pure gray):
+       canvas #101114 -> chrome #16181c -> card #1b1e23 -> panel-2 #22262c */
+    --background: 225 11% 7%;
+    --foreground: 218 22% 93%;
+
+    --card: 218 13% 12%;
+    --card-foreground: 218 22% 93%;
+
+    --chrome: 220 12% 10%;
+
+    --panel-2: 216 13% 15%;
+
+    --popover: 216 14% 17%;
+    --popover-foreground: 218 22% 93%;
+
+    /* Brand primary: Studio Blue #409cff; solid fills use near-black deep blue foreground for contrast */
+    --primary: 211 100% 63%;
+    --primary-foreground: 207 88% 13%;
+
+    --secondary: 216 13% 15%;
+    --secondary-foreground: 218 22% 93%;
+
+    --muted: 215 13% 19%;
+    --muted-foreground: 215 15% 69%;
+
+    --faint: 216 12% 52%;
+
+    /* hover highlight: must be one step brighter than popover (17%), otherwise menu hover is invisible */
+    --accent: 215 14% 23%;
+    --accent-foreground: 218 22% 93%;
+
+    --destructive: 4 91% 69%;
+    --destructive-foreground: 0 60% 12%;
+
+    /* Status color semantics (brightened by one step for dark mode, foreground uses near-black dark tint) */
+    --success: 151 65% 54%;
+    --success-foreground: 216 30% 10%;
+    --warning: 37 91% 55%;
+    --warning-foreground: 216 30% 10%;
+    --info: 206 100% 67%;
+    --info-foreground: 207 88% 13%;
+
+    --border: 214 8% 18%;
+    --border-strong: 214 6% 25%;
+    --input: 214 6% 25%;
+    --ring: 211 100% 63%;
+  }
+
+  body {
+    /* 13px base: information density aligned with pro editing/encoding tools */
+    @apply bg-background text-foreground font-sans text-[13px];
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+}
+
+@layer components {
+  /* Panel/section headers: small uppercase + letter-spacing to distinguish structure from editable body text */
+  .label-caps {
+    @apply text-[11px] font-bold uppercase tracking-wider text-muted-foreground;
+    line-height: 1;
+  }
+}
+
+@layer utilities {
+  /* Tabular numerals alignment (for high-density numbers like timecodes / dimensions / version numbers) */
+  .tnum {
+    font-variant-numeric: tabular-nums;
+  }
+  /* Input / segmented control "sunken" effect (dark mode only, simulating pressed hardware recess) */
+  .dark .shadow-sunken {
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.4);
+  }
+}
+
+/* With system titlebar hidden: non-interactive areas of top bar / sidebar act as window drag handles */
+@layer utilities {
+  .titlebar-drag {
+    -webkit-app-region: drag;
+  }
+  .titlebar-no-drag {
+    -webkit-app-region: no-drag;
+  }
+}
+
+/* Scrollbar: Windows default always-visible scrollbars look unsightly. Use thin scrollbars, transparent by default,
+   visible on hover, while still scrolling normally; macOS native overlay behavior is unaffected. */
+* {
+  scrollbar-width: thin; /* Firefox / standard */
+  scrollbar-color: transparent transparent;
+}
+*:hover {
+  scrollbar-color: hsl(var(--border)) transparent;
+}
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background-color: transparent;
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+*:hover::-webkit-scrollbar-thumb {
+  background-color: hsl(var(--border));
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: hsl(var(--muted-foreground));
+}
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Compact mode for smaller screens (height <= 800px).
+   Only tighten custom spacing variables and .compact-form without overriding Tailwind utility semantics. */
+@media (max-height: 800px) {
+  :root {
+    --spacing-form-gap: 0.75rem;
+    --spacing-fieldset-padding: 0.75rem;
+    --spacing-card-padding: 0.375rem;
+  }
+
+  .compact-form fieldset {
+    padding: 0.75rem;
+    gap: 0.75rem;
+  }
+}

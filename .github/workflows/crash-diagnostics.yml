@@ -1,0 +1,110 @@
+name: Crash diagnostics
+
+# Real-machine verification for crash diagnostics: real Electron, real native crashes (sample libs in scripts/crash/boom), and real CPU probing.
+# Unit tests (yarn test:crash in ci.yml) only verify logic; exit codes after a crash, dump file locations,
+# and whether Crashpad actually starts can only be verified by running on real machines.
+# Completely separate from release.yml: uses no secrets and publishes no artifacts.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'main/helpers/crash/**'
+      - 'main/helpers/addonLoader.ts'
+      - 'main/helpers/addonDownloader.ts'
+      - 'main/helpers/addonManager.ts'
+      - 'main/helpers/ipcAddonHandlers.ts'
+      - 'main/helpers/download/**'
+      - 'types/addon.ts'
+      - 'scripts/test-addon-installation.cjs'
+      - 'main/helpers/cudaUtils.ts'
+      - 'main/helpers/whisperDiagnostics.ts'
+      - 'extraResources/diagnostics/**'
+      - 'scripts/crash/**'
+      - 'package.json'
+      - '.github/workflows/crash-diagnostics.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: crash-diagnostics-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-24.04, macos-latest]
+    defaults:
+      run:
+        shell: bash
+    env:
+      # Failing to build boom samples in CI must fail the run rather than skip
+      SMOKE_REQUIRE_NATIVE: '1'
+      # Upload the scene on failure; the directory is small on pass too, so keep it for baseline comparison
+      SMOKE_KEEP: '1'
+    steps:
+      - name: Check out Git repository
+        uses: actions/checkout@v4
+
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.14.0
+          cache: yarn
+
+      # Skip postinstall (electron-builder install-app-deps and downloading native dependencies are irrelevant to this check),
+      # and only fetch the Electron binary directly
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile --ignore-scripts
+
+      - name: Download the Electron binary
+        run: node node_modules/electron/install.js
+
+      # The runner context cannot be used in job-level env, so read it from environment variables at runtime
+      - name: Smoke working directory
+        run: echo "SMOKE_WORK_DIR=$RUNNER_TEMP/crash-smoke" >> "$GITHUB_ENV"
+
+      - name: Machine info
+        run: |
+          node -e "const os=require('os');const c=os.cpus();console.log(process.platform,process.arch,os.release(),'| CPU:',c[0].model,'x'+c.length,'| memory GB:',(os.totalmem()/2**30).toFixed(1))"
+          node -p "'electron ' + require('electron/package.json').version"
+
+      # Linux: Electron needs a display (Xvfb); chrome-sandbox cannot be used on runners (SMOKE_NO_SANDBOX adds --no-sandbox)
+      - name: Linux display and core dump setup
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb
+          Xvfb :99 -screen 0 1280x720x24 >/dev/null 2>&1 &
+          echo "DISPLAY=:99" >> "$GITHUB_ENV"
+          echo "SMOKE_NO_SANDBOX=1" >> "$GITHUB_ENV"
+          echo "core_pattern: $(cat /proc/sys/kernel/core_pattern)"
+          echo "ulimit -c: $(ulimit -c)"
+          command -v prlimit || echo "(no prlimit: host only has coredump_filter as a single hardening layer)"
+
+      # Run across all three platforms: paths, line endings, and file locks differ between Windows, macOS, and Linux
+      - name: Unit tests (crash diagnostics)
+        run: yarn test:crash
+
+      - name: Verified addon installation (real files and local mirrors)
+        run: yarn test:addon-installation
+
+      - name: CPU feature probe on the real machine
+        run: yarn test:crash:probe-cpu
+
+      - name: Smoke (real Electron, real native crashes)
+        run: yarn test:crash:smoke
+
+      - name: Upload the smoke working directory
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: crash-smoke-${{ matrix.os }}
+          path: ${{ runner.temp }}/crash-smoke
+          retention-days: 7
+          if-no-files-found: warn

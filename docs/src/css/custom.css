@@ -1,0 +1,362 @@
+/**
+ * Global styles for the Video Dubbing documentation site
+ *
+ * Design tokens:
+ * - Brand color aligned with app UI primary: light hsl(215 82% 47%), dark hsl(211 100% 63%)
+ * - Border radius / shadows / spacing derive from --ss-* variables, shared by landing page and docs
+ */
+
+/* ========== 1. Design Tokens ========== */
+
+:root {
+  /* Brand color (aligned with app --primary: 215 82% 47%) */
+  --ifm-color-primary: #1568da;
+  --ifm-color-primary-dark: #135ec4;
+  --ifm-color-primary-darker: #1259b9;
+  --ifm-color-primary-darkest: #0f4998;
+  --ifm-color-primary-light: #2374e3;
+  --ifm-color-primary-lighter: #2f7ce5;
+  --ifm-color-primary-lightest: #5c97eb;
+
+  /* Typography */
+  --ifm-font-family-base:
+    -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --ifm-font-family-monospace:
+    'SF Mono', 'JetBrains Mono', Menlo, Monaco, Consolas, 'Courier New',
+    monospace;
+  --ifm-code-font-size: 90%;
+  --ifm-line-height-base: 1.75;
+  --ifm-heading-line-height: 1.35;
+  --ifm-h1-font-size: 2.25rem;
+  --ifm-h2-font-size: 1.6rem;
+  --ifm-h3-font-size: 1.25rem;
+
+  /* Border Radius & Shadows */
+  --ss-radius-sm: 6px;
+  --ss-radius-md: 10px;
+  --ss-radius-lg: 16px;
+  --ss-shadow-sm:
+    0 1px 2px rgba(15, 23, 42, 0.06), 0 1px 4px rgba(15, 23, 42, 0.06);
+  --ss-shadow-md:
+    0 2px 8px rgba(15, 23, 42, 0.08), 0 8px 24px rgba(15, 23, 42, 0.08);
+  --ss-shadow-lg:
+    0 8px 24px rgba(15, 23, 42, 0.1), 0 20px 48px rgba(15, 23, 42, 0.12);
+
+  /* Surface & Borders */
+  --ss-surface: #ffffff;
+  --ss-surface-subtle: #f6f8fb;
+  --ss-border: #e5e9f0;
+
+  /* Landing page gradient (referenced by index.module.css) */
+  --ss-hero-gradient: linear-gradient(
+    160deg,
+    #0d3d8f 0%,
+    #1568da 55%,
+    #3f8cfa 100%
+  );
+  --ss-accent-gradient: linear-gradient(90deg, #1568da, #6d5ae0);
+
+  --ifm-global-radius: var(--ss-radius-md);
+  --ifm-card-border-radius: var(--ss-radius-md);
+  --ifm-toc-border-color: var(--ss-border);
+  --ifm-table-border-color: var(--ss-border);
+  --docusaurus-highlighted-code-line-bg: rgba(21, 104, 218, 0.08);
+
+  /* Legacy class compatibility tokens */
+  --card-shadow: var(--ss-shadow-md);
+  --card-shadow-hover: var(--ss-shadow-lg);
+  --transition-normal: all 0.25s ease;
+}
+
+[data-theme='dark'] {
+  /* Brand color (aligned with app dark --primary: 211 100% 63%) */
+  --ifm-color-primary: #42a0ff;
+  --ifm-color-primary-dark: #2492ff;
+  --ifm-color-primary-darker: #158bff;
+  --ifm-color-primary-darkest: #0072e4;
+  --ifm-color-primary-light: #60aeff;
+  --ifm-color-primary-lighter: #6fb5ff;
+  --ifm-color-primary-lightest: #9ccbff;
+
+  --ifm-background-color: #14161a;
+  --ifm-background-surface-color: #1c1f26;
+
+  --ss-surface: #1c1f26;
+  --ss-surface-subtle: #22262e;
+  --ss-border: #2e333d;
+  --ss-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3), 0 1px 4px rgba(0, 0, 0, 0.3);
+  --ss-shadow-md: 0 2px 8px rgba(0, 0, 0, 0.35), 0 8px 24px rgba(0, 0, 0, 0.35);
+  --ss-shadow-lg:
+    0 8px 24px rgba(0, 0, 0, 0.4), 0 20px 48px rgba(0, 0, 0, 0.45);
+
+  --ss-hero-gradient: linear-gradient(
+    160deg,
+    #0a1e42 0%,
+    #113d85 55%,
+    #1e63c4 100%
+  );
+  --ss-accent-gradient: linear-gradient(90deg, #42a0ff, #8f7cff);
+
+  --docusaurus-highlighted-code-line-bg: rgba(66, 160, 255, 0.12);
+}
+
+/* ========== 2. Global Typography & Reading Experience ========== */
+
+html {
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+.markdown h1:first-child {
+  --ifm-h1-font-size: 2.25rem;
+}
+
+.markdown > h2 {
+  --ifm-h2-font-size: 1.6rem;
+  margin-top: 2.5rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--ss-border);
+}
+
+.markdown > h3 {
+  margin-top: 2rem;
+}
+
+/* Line width control: overly wide lines hurt readability */
+.theme-doc-markdown {
+  max-width: 46rem;
+}
+
+.theme-doc-markdown img {
+  border-radius: var(--ss-radius-md);
+  border: 1px solid var(--ss-border);
+  box-shadow: var(--ss-shadow-sm);
+}
+
+/* Tables */
+.markdown table {
+  display: table;
+  width: 100%;
+  font-size: 0.9rem;
+}
+
+.markdown table th {
+  background: var(--ss-surface-subtle);
+  font-weight: 600;
+}
+
+/* Inline code */
+code {
+  border: 1px solid var(--ss-border);
+  border-radius: var(--ss-radius-sm);
+  padding: 0.1rem 0.35rem;
+}
+
+/* Alerts */
+.alert {
+  border-radius: var(--ss-radius-md);
+  box-shadow: none;
+  border-left-width: 4px;
+}
+
+/* ========== 3. Navigation & Sidebar ========== */
+
+.navbar {
+  box-shadow: 0 1px 0 var(--ss-border);
+}
+
+[data-theme='light'] .navbar {
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: saturate(1.8) blur(12px);
+  -webkit-backdrop-filter: saturate(1.8) blur(12px);
+}
+
+[data-theme='dark'] .navbar {
+  background: rgba(20, 22, 26, 0.85);
+  backdrop-filter: saturate(1.8) blur(12px);
+  -webkit-backdrop-filter: saturate(1.8) blur(12px);
+}
+
+.navbar__title {
+  font-weight: 700;
+}
+
+/* Active sidebar item pill style */
+.menu__link {
+  border-radius: var(--ss-radius-sm);
+  font-size: 0.9rem;
+}
+
+.menu__link--active:not(.menu__link--sublist) {
+  background: rgba(21, 104, 218, 0.08);
+  font-weight: 600;
+}
+
+[data-theme='dark'] .menu__link--active:not(.menu__link--sublist) {
+  background: rgba(66, 160, 255, 0.12);
+}
+
+.menu__list-item-collapsible {
+  border-radius: var(--ss-radius-sm);
+}
+
+/* Category headings */
+.theme-doc-sidebar-item-category-level-1
+  > .menu__list-item-collapsible
+  > .menu__link {
+  font-weight: 700;
+  font-size: 0.92rem;
+}
+
+/* ========== 4. Shared Component Classes (Landing Page & Docs) ========== */
+
+/* Cards */
+.ss-card {
+  background: var(--ss-surface);
+  border: 1px solid var(--ss-border);
+  border-radius: var(--ss-radius-lg);
+  box-shadow: var(--ss-shadow-sm);
+  transition: var(--transition-normal);
+}
+
+.ss-card:hover {
+  box-shadow: var(--ss-shadow-md);
+  transform: translateY(-2px);
+}
+
+/* Pills / Badges */
+.ss-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  padding: 0.15rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.6;
+  background: rgba(21, 104, 218, 0.09);
+  color: var(--ifm-color-primary);
+  border: 1px solid rgba(21, 104, 218, 0.18);
+}
+
+[data-theme='dark'] .ss-pill {
+  background: rgba(66, 160, 255, 0.12);
+  border-color: rgba(66, 160, 255, 0.25);
+}
+
+.ss-pill--green {
+  background: rgba(22, 163, 74, 0.09);
+  color: #16813c;
+  border-color: rgba(22, 163, 74, 0.2);
+}
+
+[data-theme='dark'] .ss-pill--green {
+  background: rgba(74, 222, 128, 0.1);
+  color: #4ade80;
+  border-color: rgba(74, 222, 128, 0.25);
+}
+
+.ss-pill--amber {
+  background: rgba(217, 119, 6, 0.09);
+  color: #b45309;
+  border-color: rgba(217, 119, 6, 0.2);
+}
+
+[data-theme='dark'] .ss-pill--amber {
+  background: rgba(251, 191, 36, 0.1);
+  color: #fbbf24;
+  border-color: rgba(251, 191, 36, 0.25);
+}
+
+/* Screenshot container inside docs (used on content pages) */
+.img-container {
+  display: flex;
+  justify-content: center;
+  margin: 1.25rem 0;
+}
+
+.img-container img {
+  max-width: 100%;
+  border-radius: var(--ss-radius-md);
+  border: 1px solid var(--ss-border);
+  box-shadow: var(--ss-shadow-md);
+}
+
+/* Legacy class compatibility: feature cards (reusable after landing page rewrite) */
+.features-container {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 24px;
+  margin: 32px 0;
+}
+
+.feature-card {
+  background: var(--ss-surface);
+  border: 1px solid var(--ss-border);
+  border-radius: var(--ss-radius-lg);
+  box-shadow: var(--ss-shadow-sm);
+  padding: 28px 24px;
+  flex: 1 1 300px;
+  max-width: 360px;
+  transition: var(--transition-normal);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.feature-card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--ss-shadow-md);
+}
+
+.feature-card h3 {
+  color: var(--ifm-heading-color);
+  margin: 14px 0 8px;
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+
+.feature-card p {
+  color: var(--ifm-color-secondary-darkest);
+  font-size: 0.92rem;
+  line-height: 1.7;
+  margin-bottom: 0;
+}
+
+[data-theme='dark'] .feature-card p {
+  color: var(--ifm-color-secondary-lightest);
+}
+
+/* ========== 5. Footer ========== */
+
+.footer--dark {
+  --ifm-footer-background-color: #101216;
+}
+
+.footer__copyright {
+  font-size: 0.85rem;
+  opacity: 0.7;
+}
+
+/* ========== 6. Responsive ========== */
+
+@media (max-width: 996px) {
+  .theme-doc-markdown {
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 768px) {
+  :root {
+    --ifm-h1-font-size: 1.8rem;
+    --ifm-h2-font-size: 1.4rem;
+  }
+
+  .markdown table {
+    display: block;
+    overflow-x: auto;
+  }
+}

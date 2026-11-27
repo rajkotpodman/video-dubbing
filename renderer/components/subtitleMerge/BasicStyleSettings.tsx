@@ -1,0 +1,107 @@
+/**
+ * Basic styling components
+ */
+
+import React from 'react';
+import { useTranslation } from 'next-i18next';
+import { Label } from '@/components/ui/label';
+import { Slider } from '@/components/ui/slider';
+import { Input } from '@/components/ui/input';
+import type { SubtitleStyle } from '../../../types/subtitleMerge';
+import { FONT_SIZE_RANGE } from './constants';
+import AlignmentSelector from './AlignmentSelector';
+import FontSelector from './FontSelector';
+import { subtitleColorSwatch } from '../../../types/subtitleColor';
+
+interface BasicStyleSettingsProps {
+  style: SubtitleStyle;
+  onUpdateStyle: (updates: Partial<SubtitleStyle>) => void;
+  disabled?: boolean;
+  subtitlePath?: string | null;
+}
+
+export default function BasicStyleSettings({
+  style,
+  onUpdateStyle,
+  disabled = false,
+  subtitlePath,
+}: BasicStyleSettingsProps) {
+  const { t } = useTranslation('subtitleMerge');
+
+  return (
+    <div className="space-y-4">
+      {/* font + Font size peers */}
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-2">
+          <Label className="text-sm">{t('fontFamily')}</Label>
+          <FontSelector
+            subtitlePath={subtitlePath}
+            value={style.fontName}
+            onChange={(value) => onUpdateStyle({ fontName: value })}
+            disabled={disabled}
+          />
+        </div>
+
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <Label className="text-sm">{t('fontSize')}</Label>
+            <span className="text-sm text-muted-foreground">
+              {style.fontSize}px
+            </span>
+          </div>
+          <div className="flex h-9 items-center">
+            <Slider
+              value={[style.fontSize]}
+              min={FONT_SIZE_RANGE.min}
+              max={FONT_SIZE_RANGE.max}
+              step={1}
+              onValueChange={([value]) => onUpdateStyle({ fontSize: value })}
+              disabled={disabled}
+              className="w-full"
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Font color (stroke/background and other effect colors are moved to the "Style Effects" section, shown conditionally by mode) */}
+      <div className="space-y-2">
+        <Label className="text-sm">{t('fontColor')}</Label>
+        <div className="flex items-center gap-2">
+          <Input
+            type="color"
+            aria-label={t('fontColor')}
+            value={subtitleColorSwatch(style.primaryColor)}
+            onChange={(e) => onUpdateStyle({ primaryColor: e.target.value })}
+            disabled={disabled}
+            className="w-10 h-9 p-1 cursor-pointer shrink-0"
+          />
+          <Input
+            type="text"
+            aria-label={t('fontColor')}
+            value={style.primaryColor}
+            onChange={(e) => onUpdateStyle({ primaryColor: e.target.value })}
+            disabled={disabled}
+            className="min-w-0 flex-1 font-mono text-sm"
+            placeholder="#FFFFFF"
+          />
+        </div>
+      </div>
+
+      {/* Alignment position: use a block-level label for the title + mb spacing from the 9-grid (space-y is invalid on inline label/inline-grid) */}
+      <div className="pt-2">
+        <Label className="mb-3 block text-sm">{t('position')}</Label>
+        <AlignmentSelector
+          value={style.alignment}
+          onChange={(value) =>
+            onUpdateStyle({
+              alignment: value,
+              positionY: undefined,
+              positionReferenceY: undefined,
+            })
+          }
+          disabled={disabled}
+        />
+      </div>
+    </div>
+  );
+}

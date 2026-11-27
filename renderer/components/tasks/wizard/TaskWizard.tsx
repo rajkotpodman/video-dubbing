@@ -1,0 +1,2484 @@
+/**
+ * New task wizard (goal-driven, single screen):
+ * Auto-detect dropped files -> Check target outputs (Subtitles / Translate / Dubbing / Final Video) -> Stage chain chip visualization
+ * -> In-place section configuration (subtitle section reuses InlineConfigBar; dubbing/compose use lightweight rows) -> Readiness check -> Start.
+ * Configuration is a local form (useUnifiedTaskConfig); saved as a snapshot with the task without polluting global userConfig.
+ */
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { useRouter } from 'next/router';
+import { v4 as uuidv4 } from 'uuid';
+import Link from 'next/link';
+import {
+  ArrowRight,
+  AudioLines,
+  BookmarkPlus,
+  Check,
+  ChevronRight,
+  Clapperboard,
+  FileText,
+  Film,
+  Import,
+  Info,
+  Languages,
+  Mic2,
+  Bookmark,
+  Play,
+  RotateCcw,
+  SlidersHorizontal,
+  Trash2,
+  TriangleAlert,
+  Upload,
+  UsersRound,
+  X,
+} from 'lucide-react';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { Panel, PanelHeader } from '@/components/ui/panel';
+import { Input } from '@/components/ui/input';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { cn, isSubtitleFile } from 'lib/utils';
+import { getTaskTypeByValue } from 'lib/taskTypes';
+import { isProviderConfigured } from 'lib/providerUtils';
+import { validateSummaryProvider } from '../../../../types/summaryProvider';
+import { resolveDefaultTranslateProviderId } from 'lib/providerPanelUtils';
+import {
+  getEngineModelGroups,
+  isEngineModelSelected,
+  pickDefaultEngineModel,
+  hasUnavailableParakeetModel,
+} from 'lib/engineModels';
+import { validateTaskConfigReady } from 'lib/taskReadiness';
+import {
+  validateRefineProviderConfig,
+  getRefineValidationErrorMessage,
+} from 'lib/subtitleRefineValidation';
+import InlineConfigBar from '@/components/tasks/InlineConfigBar';
+import CpuAdvisoryNotice from '@/components/diagnostics/CpuAdvisoryNotice';
+import TaskSettingsSheet from '@/components/tasks/TaskSettingsSheet';
+import type { TaskSettingsTab } from '@/components/tasks/settings/types';
+import TaskLoadStatus from '@/components/tasks/TaskLoadStatus';
+import useTaskDependencies from 'hooks/useTaskDependencies';
+import useUnifiedTaskConfig from 'hooks/useUnifiedTaskConfig';
+import { useTaskSubmission } from 'hooks/useTaskSubmission';
+import { taskDraftManager, type TaskDraft } from '@/lib/taskDraftManager';
+import { taskSubmissionKey } from '../../../../types/taskSubmission';
+import { useNavigationGuard } from '@/context/NavigationGuardContext';
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogDescription,
+  AlertDialogFooter,
+} from '@/components/ui/alert-dialog';
+import { useTtsEngineOptions } from 'hooks/useTtsEngineOptions';
+import useComposeOptions from 'hooks/useComposeOptions';
+import {
+  DubbingSettings,
+  ComposeSettings,
+  ReviewSettings,
+} from '../settings/PipelineSettings';
+import {
+  dubbingConfigFromSelection,
+  dubbingEngineKey,
+  initialComposeConfig,
+  withComposeDefaults,
+  resolveDubbingSelection,
+  selectComposeStyle,
+  type DubbingSelection,
+} from 'lib/pipelineSettings';
+import {
+  BUILTIN_RECIPES,
+  recipeToWizardPrefill,
+  WIZARD_DROP_KEY,
+} from 'lib/recipes';
+import {
+  isManuscriptPath,
+  pairMediaWithManuscriptsManual,
+  pairMediaWithSubtitlesManual,
+} from 'lib/filePairing';
+import { useTranslation } from 'next-i18next';
+import type { TranscriptionEngine } from '../../../../types/engine';
+import type {
+  IFiles,
+  IFormData,
+  PipelineDubConfig,
+  PipelineComposeConfig,
+} from '../../../../types';
+import type { TaskRecipe } from '../../../../types/recipe';
+import type {
+  EncoderMode,
+  VideoQuality,
+} from '../../../../types/subtitleMerge';
+import { enforceSpeakerDiarizationTaskBoundary } from '../../../../types/speakerDiarization';
+import { correctedSourceSrtSaveOption } from '../../../../types/sourceSrtSave';
+import {
+  localTtsLanguageError,
+  resolveTtsLanguage,
+} from '../../../../types/ttsLanguage';
+
+type GoalKey = 'translate' | 'dub' | 'video';
+
+const VIDEO_MEDIA_EXTENSIONS = new Set([
+  'mp4',
+  'avi',
+  'mov',
+  'mkv',
+  'flv',
+  'wmv',
+  'webm',
+  '3gp',
+  'asf',
+  'rm',
+  'rmvb',
+  'vob',
+  'ts',
+  'mts',
+  'm2ts',
+  'm4v',
+]);
+
+const isVideoMediaPath = (filePath: string): boolean => {
+  const extension = filePath.split('.').pop()?.toLowerCase();
+  return Boolean(extension && VIDEO_MEDIA_EXTENSIONS.has(extension));
+};
+
+type PersistedDubbing = DubbingSelection;
+
+export default function TaskWizard() {
+  const router = useRouter();
+  const locale =
+    typeof router.query.locale === 'string' ? router.query.locale : 'zh';
+  const { t } = useTranslation('tasks');
+  const { t: tMerge } = useTranslation('subtitleMerge');
+  const { t: commonT } = useTranslation('common');
+
+  // ── File area ────────────────────────────────────────────────────────────────
+  // Supports three input modes: media-only (start from transcription), subtitle-only (start from translation/dubbing),
+  // and mixed media+subtitle (pairing mode: matching subtitles act as source subtitles, skipping transcription)
+  const [files, setFiles] = useState<IFiles[]>([]);
+  const [isDragging, setIsDragging] = useState(false);
+  const manuscriptFiles = useMemo(
+    () => files.filter((f) => isManuscriptPath(f.filePath)),
+    [files],
+  );
+  const mediaFiles = useMemo(
+    () =>
+      files.filter(
+        (f) => !isSubtitleFile(f.filePath) && !isManuscriptPath(f.filePath),
+      ),
+    [files],
+  );
+  const subtitleFiles = useMemo(
+    () =>
+      files.filter(
+        (f) => isSubtitleFile(f.filePath) && !isManuscriptPath(f.filePath),
+      ),
+    [files],
+  );
+  const inputKind: 'media' | 'subtitle' | 'paired' | null =
+    mediaFiles.length && subtitleFiles.length
+      ? 'paired'
+      : mediaFiles.length
+        ? 'media'
+        : subtitleFiles.length
+          ? 'subtitle'
+          : null;
+  // Manual pairing overrides (media path -> subtitle path): handles cases where subtitle filename differs from video filename;
+  // unassigned media still auto-pairs by matching filename; assigning the same subtitle "steals" it from other video rows
+  const [manualPairs, setManualPairs] = useState<Map<string, string>>(
+    () => new Map(),
+  );
+  const pairing = useMemo(
+    () =>
+      inputKind === 'paired'
+        ? pairMediaWithSubtitlesManual(mediaFiles, subtitleFiles, manualPairs)
+        : null,
+    [inputKind, mediaFiles, subtitleFiles, manualPairs],
+  );
+  const pairedSubtitleByMediaPath = useMemo(() => {
+    const map = new Map<string, IFiles>();
+    pairing?.pairs.forEach((p) => map.set(p.media.filePath, p.subtitle));
+    return map;
+  }, [pairing]);
+  /** Subtitle -> owning video (marks subtitles already selected by other rows in the dropdown) */
+  const subtitleOwnerByPath = useMemo(() => {
+    const map = new Map<string, string>();
+    pairing?.pairs.forEach((p) =>
+      map.set(p.subtitle.filePath, p.media.filePath),
+    );
+    return map;
+  }, [pairing]);
+  /** Subtitles eligible for pairing (txt has no timeline and cannot be burned/dubbed) */
+  const pairableSubtitles = useMemo(
+    () => subtitleFiles.filter((s) => !/\.txt$/i.test(s.filePath)),
+    [subtitleFiles],
+  );
+
+  // Manual manuscript pairings (media path -> manuscript path or '__none__')
+  const [manualManuscriptPairs, setManualManuscriptPairs] = useState<
+    Map<string, string>
+  >(() => new Map());
+
+  const manuscriptPairing = useMemo(
+    () =>
+      mediaFiles.length > 0 &&
+      (manuscriptFiles.length > 0 || manualManuscriptPairs.size > 0)
+        ? pairMediaWithManuscriptsManual(
+            mediaFiles,
+            manuscriptFiles,
+            manualManuscriptPairs,
+          )
+        : null,
+    [mediaFiles, manuscriptFiles, manualManuscriptPairs],
+  );
+
+  const pairedManuscriptByMediaPath = useMemo(() => {
+    const map = new Map<
+      string,
+      IFiles | { filePath: string; fileName: string }
+    >();
+    manuscriptPairing?.pairs.forEach((p) =>
+      map.set(p.media.filePath, p.manuscript),
+    );
+    return map;
+  }, [manuscriptPairing]);
+
+  const assignManuscript = useCallback(
+    (mediaPath: string, manuscriptPath: string) => {
+      setManualManuscriptPairs((prev) => {
+        const next = new Map(prev);
+        if (!manuscriptPath) {
+          next.delete(mediaPath);
+        } else {
+          next.set(mediaPath, manuscriptPath);
+        }
+        return next;
+      });
+    },
+    [],
+  );
+
+  const handleBrowseManuscript = useCallback(
+    async (mediaPath: string) => {
+      const result = await window?.ipc?.invoke('selectFiles', {
+        type: 'manuscript',
+        multiple: false,
+      });
+      if (!result || result.canceled || !result.filePaths?.length) return;
+      const picked = result.filePaths[0] as string;
+      const wrapped = ((await window?.ipc?.invoke('getDroppedFiles', {
+        files: [picked],
+        taskType: 'manuscript',
+      })) ?? [])[0] as IFiles | undefined;
+      if (!wrapped) return;
+      setFiles((prev) =>
+        prev.some((f) => f.filePath === wrapped.filePath)
+          ? prev
+          : [...prev, wrapped],
+      );
+      assignManuscript(mediaPath, wrapped.filePath);
+    },
+    [assignManuscript],
+  );
+
+  /** Remove video row: merged-row semantics, removing its paired subtitle as well (including manual assignment records) */
+  const removeMediaRow = useCallback(
+    (mediaPath: string) => {
+      const paired = pairedSubtitleByMediaPath.get(mediaPath);
+      setFiles((prev) =>
+        prev.filter(
+          (f) => f.filePath !== mediaPath && f.filePath !== paired?.filePath,
+        ),
+      );
+      setManualPairs((prev) => {
+        if (!prev.has(mediaPath)) return prev;
+        const next = new Map(prev);
+        next.delete(mediaPath);
+        return next;
+      });
+      setManualManuscriptPairs((prev) => {
+        if (!prev.has(mediaPath)) return prev;
+        const next = new Map(prev);
+        next.delete(mediaPath);
+        return next;
+      });
+    },
+    [pairedSubtitleByMediaPath],
+  );
+
+  /** Manually assign a subtitle to a video row; previous assignment of the same subtitle yields (last action wins) */
+  const assignSubtitle = useCallback(
+    (mediaPath: string, subtitlePath: string) => {
+      setManualPairs((prev) => {
+        const next = new Map(prev);
+        next.forEach((subtitle, media) => {
+          if (subtitle === subtitlePath && media !== mediaPath) {
+            next.delete(media);
+          }
+        });
+        next.set(mediaPath, subtitlePath);
+        return next;
+      });
+    },
+    [],
+  );
+
+  /** Pick a subtitle file from disk and assign it to the specified video (also adds the file to the list for other rows) */
+  const handleBrowseSubtitle = useCallback(
+    async (mediaPath: string) => {
+      const result = await window?.ipc?.invoke('selectFiles', {
+        type: 'subtitle',
+        multiple: false,
+      });
+      if (!result || result.canceled || !result.filePaths?.length) return;
+      const picked = result.filePaths[0] as string;
+      if (/\.txt$/i.test(picked)) {
+        toast.error(t('wizard.pairTxtUnsupported'));
+        return;
+      }
+      const wrapped = ((await window?.ipc?.invoke('getDroppedFiles', {
+        files: [picked],
+        taskType: 'translate',
+      })) ?? [])[0] as IFiles | undefined;
+      if (!wrapped) return;
+      // It is expected that the same file has already been imported (reassign): silently deduplicate without prompting
+      setFiles((prev) =>
+        prev.some((f) => f.filePath === wrapped.filePath)
+          ? prev
+          : [...prev, wrapped],
+      );
+      assignSubtitle(mediaPath, wrapped.filePath);
+    },
+    [assignSubtitle, t],
+  );
+
+  const appendFiles = useCallback(
+    (incoming: IFiles[]) => {
+      if (!incoming?.length) return;
+      const incomingScripts = incoming.filter((f) =>
+        isManuscriptPath(f.filePath),
+      );
+      if (incomingScripts.length > 0) {
+        setFiles((currentFiles) => {
+          const currentMedia = currentFiles.filter(
+            (f) => !isSubtitleFile(f.filePath) && !isManuscriptPath(f.filePath),
+          );
+          const nextMedia = [
+            ...currentMedia,
+            ...incoming.filter(
+              (f) =>
+                !isSubtitleFile(f.filePath) &&
+                !isManuscriptPath(f.filePath) &&
+                !currentMedia.some((m) => m.filePath === f.filePath),
+            ),
+          ];
+          if (nextMedia.length === 1 && incomingScripts.length === 1) {
+            toast.success(
+              t('manuscript.singleMatchedToast', {
+                scriptName: incomingScripts[0].fileName,
+                videoName: nextMedia[0].fileName,
+              }),
+            );
+          } else if (nextMedia.length > 0) {
+            const auto = pairMediaWithManuscriptsManual(
+              nextMedia,
+              incomingScripts,
+            );
+            if (auto.pairs.length > 0) {
+              toast.success(
+                t('manuscript.autoMatchedToast', {
+                  count: auto.pairs.length,
+                }),
+              );
+            }
+            if (auto.unpairedManuscripts.length > 0) {
+              toast.info(
+                t('manuscript.unmatchedToast', {
+                  name: auto.unpairedManuscripts[0].fileName,
+                }),
+              );
+            }
+          }
+          return currentFiles;
+        });
+      }
+
+      setFiles((prev) => {
+        const seen = new Set(prev.map((f) => f.filePath));
+        const fresh: IFiles[] = [];
+        let dup = 0;
+        for (const file of incoming) {
+          if (seen.has(file.filePath)) {
+            dup += 1;
+            continue;
+          }
+          seen.add(file.filePath);
+          fresh.push(file);
+        }
+        if (dup > 0) toast.info(t('skippedDuplicates', { count: dup }));
+        return fresh.length ? [...prev, ...fresh] : prev;
+      });
+    },
+    [t],
+  );
+
+  // Import dialog (openDialog -> file-selected event return)
+  useEffect(() => {
+    const cleanup = window?.ipc?.on('file-selected', (res: IFiles[]) => {
+      appendFiles(res);
+    });
+    return () => cleanup?.();
+  }, [appendFiles]);
+
+  // One-click mixed import: select videos/audio and subtitles in one dialog (with directory expansion);
+  // matching subtitles automatically enter pairing mode
+  const handleImport = () => {
+    window?.ipc?.send('openDialog', {
+      dialogType: 'openDialog',
+      fileType: 'any',
+    });
+  };
+
+  const handleDrop = useCallback(
+    async (e: React.DragEvent) => {
+      e.preventDefault();
+      setIsDragging(false);
+      const paths: string[] = [];
+      for (const f of Array.from(e.dataTransfer.files)) {
+        const p = window?.ipc?.getPathForFile?.(f) ?? (f as any).path;
+        if (p) paths.push(p);
+      }
+      if (!paths.length) return;
+      // Three-way parsing: media, subtitles, and reference manuscripts are filtered once each (with directory expansion)
+      const [droppedMedia, droppedSubtitles, droppedManuscripts] =
+        await Promise.all([
+          window?.ipc?.invoke('getDroppedFiles', {
+            files: paths,
+            taskType: 'media',
+          }),
+          window?.ipc?.invoke('getDroppedFiles', {
+            files: paths,
+            taskType: 'translate',
+          }),
+          window?.ipc?.invoke('getDroppedFiles', {
+            files: paths,
+            taskType: 'manuscript',
+          }),
+        ]);
+      const dropped = [
+        ...(droppedMedia ?? []),
+        ...(droppedSubtitles ?? []),
+        ...(droppedManuscripts ?? []),
+      ];
+      if (dropped.length) appendFiles(dropped);
+    },
+    [appendFiles],
+  );
+
+  // Track whether there are external sources (sessionStorage handoff, URL ?video= or ?preset=) to prevent draft from overwriting external input
+  const hasExternalSourceRef = useRef(false);
+
+  // Launchpad/Download page handoff: one-time sessionStorage consumption
+  useEffect(() => {
+    if (!router.isReady) return;
+    try {
+      if (router.query.draft) {
+        sessionStorage.removeItem(WIZARD_DROP_KEY);
+        return;
+      }
+      const raw = sessionStorage.getItem(WIZARD_DROP_KEY);
+      if (raw) {
+        hasExternalSourceRef.current = true;
+        sessionStorage.removeItem(WIZARD_DROP_KEY);
+        const dropped = JSON.parse(raw) as IFiles[];
+        if (Array.isArray(dropped) && dropped.length) appendFiles(dropped);
+      }
+    } catch {
+      /* ignore */
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [router.isReady, router.query.draft]);
+
+  // Support URL parameters to prefill media directly (e.g. "Create new task" from toolbox lossless trimmer/extractor: ?video=...) or subtitles (?subtitle=...)
+  useEffect(() => {
+    if (!router.isReady) return;
+    const targetVideo =
+      typeof router.query.video === 'string' ? router.query.video : null;
+    const targetSubtitle =
+      typeof router.query.subtitle === 'string' ? router.query.subtitle : null;
+
+    if (targetVideo) {
+      hasExternalSourceRef.current = true;
+      (async () => {
+        try {
+          const droppedMedia = await window?.ipc?.invoke('getDroppedFiles', {
+            files: [targetVideo],
+            taskType: 'media',
+          });
+          if (droppedMedia && droppedMedia.length) {
+            appendFiles(droppedMedia);
+          }
+        } catch (err) {
+          console.error('Failed to import video from query:', err);
+        }
+      })();
+    }
+
+    if (targetSubtitle) {
+      hasExternalSourceRef.current = true;
+      (async () => {
+        try {
+          const droppedSubtitles = await window?.ipc?.invoke(
+            'getDroppedFiles',
+            {
+              files: [targetSubtitle],
+              taskType: 'translate',
+            },
+          );
+          if (droppedSubtitles && droppedSubtitles.length) {
+            appendFiles(droppedSubtitles);
+          }
+        } catch (err) {
+          console.error('Failed to import subtitle from query:', err);
+        }
+      })();
+    }
+  }, [router.isReady, router.query.video, router.query.subtitle, appendFiles]);
+
+  // Support URL parameter to preset target outputs (one-click dubbing from toolbox: ?goals=dub or ?goals=video)
+  useEffect(() => {
+    if (!router.isReady) return;
+    const rawGoals = router.query.goals;
+    if (rawGoals) {
+      const goalList = (
+        Array.isArray(rawGoals) ? rawGoals.join(',') : String(rawGoals)
+      )
+        .split(',')
+        .map((g) => g.trim().toLowerCase());
+
+      setGoals({
+        translate: goalList.includes('translate'),
+        dub: goalList.includes('dub'),
+        video: goalList.includes('video'),
+      });
+    }
+  }, [router.isReady, router.query.goals]);
+
+  // Download page handoff source (?fromDownload=<downloadWorkItemId>): write to task snapshot for traceability
+  const sourceDownloadWorkItemId =
+    typeof router.query.fromDownload === 'string' && router.query.fromDownload
+      ? router.query.fromDownload
+      : null;
+
+  // ── target product ──────────────────────────────────────────────────────────────
+  const presetFull = router.query.preset === 'full';
+  const [goals, setGoals] = useState<Record<GoalKey, boolean>>({
+    translate: presetFull,
+    dub: presetFull,
+    video: presetFull,
+  });
+  const toggleGoal = (key: GoalKey) =>
+    setGoals((prev) => ({ ...prev, [key]: !prev[key] }));
+  const nonVideoMediaFiles = mediaFiles.filter(
+    (file) => !isVideoMediaPath(file.filePath),
+  );
+  const videoAllowed =
+    inputKind !== 'subtitle' && nonVideoMediaFiles.length === 0;
+  const videoOn = goals.video && videoAllowed;
+  const dubOn = goals.dub;
+  const translateOn = goals.translate;
+
+  useEffect(() => {
+    if (videoAllowed) return;
+    setGoals((prev) => (prev.video ? { ...prev, video: false } : prev));
+  }, [videoAllowed]);
+
+  // Form and unified configuration state machine
+  const {
+    form,
+    formData,
+    loaded: formLoaded,
+    loading: formLoading,
+    loadError: formLoadError,
+    load: reloadForm,
+    hydrateSnapshot,
+  } = useUnifiedTaskConfig();
+
+  // Draft recovery and auto-save
+  const [restoredDraftCount, setRestoredDraftCount] = useState<number | null>(
+    null,
+  );
+  const draftInitializedRef = useRef(false);
+  const draftConsumedRef = useRef(false);
+  const draftProjectIdRef = useRef(uuidv4());
+  const [recoveryDraft, setRecoveryDraft] = useState<TaskDraft | null>(null);
+  const [draftReadFailed, setDraftReadFailed] = useState(false);
+  const [draftStorageFailed, setDraftStorageFailed] = useState(
+    taskDraftManager.storageFailed,
+  );
+
+  // 1. Try to restore draft on initialization (only when there is no external source handoff and global config is ready)
+  useEffect(() => {
+    if (
+      draftInitializedRef.current ||
+      recoveryDraft ||
+      !router.isReady ||
+      !formLoaded
+    )
+      return;
+
+    let hasSessionDrop = hasExternalSourceRef.current;
+    try {
+      if (!router.query.draft)
+        hasSessionDrop ||= Boolean(sessionStorage.getItem(WIZARD_DROP_KEY));
+    } catch {
+      // The durable draft remains available if session storage is restricted.
+    }
+    const hasQueryVideo = Boolean(router.query.video);
+    const hasQuerySubtitle = Boolean(router.query.subtitle);
+    const hasPreset = Boolean(router.query.preset || router.query.recipe);
+
+    const hasExternalFiles =
+      hasSessionDrop || hasQueryVideo || hasQuerySubtitle;
+
+    if (hasExternalFiles || hasPreset || files.length > 0) {
+      draftInitializedRef.current = true;
+      return;
+    }
+
+    try {
+      const draft = taskDraftManager.getDraft();
+      if (draft && Array.isArray(draft.files) && draft.files.length > 0) {
+        setRecoveryDraft(draft);
+        return;
+      }
+      if (taskDraftManager.hasUnreadableDraft) {
+        setDraftReadFailed(true);
+        return;
+      }
+    } catch (e) {
+      console.error('Failed to restore task wizard draft:', e);
+    }
+    draftInitializedRef.current = true;
+  }, [
+    router.isReady,
+    formLoaded,
+    router.query,
+    files.length,
+    form,
+    hydrateSnapshot,
+    recoveryDraft,
+  ]);
+
+  const clearDraft = useCallback(() => {
+    draftProjectIdRef.current = uuidv4();
+    taskDraftManager.clearDraft();
+    setFiles([]);
+    setGoals({
+      translate: false,
+      dub: false,
+      video: false,
+    });
+    setManualPairs(new Map());
+    setManualManuscriptPairs(new Map());
+    setRestoredDraftCount(null);
+    form.reset({});
+    setSubtitleGateOn(true);
+    setDubbingGateOn(false);
+    setComposeConfig(initialComposeConfig(tMerge));
+    setAppliedRecipeName(null);
+  }, [form]);
+  const [refinePopoverOpen, setRefinePopoverOpen] = useState(false);
+  const [summaryPopoverOpen, setSummaryPopoverOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  /** Which tab to land on in More Settings: reopening returns to the last visited tab; "Expert settings" in preset sheet jumps directly to expert tab */
+  const [settingsTab, setSettingsTab] = useState<TaskSettingsTab>('common');
+  const openSettings = (tab?: TaskSettingsTab) => {
+    if (tab) setSettingsTab(tab);
+    setSettingsOpen(true);
+  };
+  const dependencies = useTaskDependencies();
+  const { systemInfo, providers, asrProviders, settings } = dependencies;
+  const systemInfoLoaded = dependencies.loaded;
+  const providersLoaded = dependencies.loaded;
+  const useLocalWhisper = settings.useLocalWhisper || false;
+  const lastUsedTranscription = settings.lastUsedTranscription || null;
+
+  const taskType =
+    inputKind === 'subtitle'
+      ? 'translateOnly'
+      : translateOn
+        ? 'generateAndTranslate'
+        : 'generateOnly';
+  const typeDef = getTaskTypeByValue(taskType)!;
+  // Paired inputs skip ASR but still expose output and speaker settings.
+  const showSubtitleConfig = inputKind !== 'subtitle' || translateOn;
+  const configTypeDef =
+    inputKind === 'paired'
+      ? { ...typeDef, needsModel: false, accepts: 'subtitle' as const }
+      : typeDef;
+
+  // Default (engine, model) correction (same semantics as task page; pairing mode does not transcribe and needs no model)
+  useEffect(() => {
+    if (inputKind === 'subtitle' || inputKind === 'paired') return;
+    if (!systemInfoLoaded || !providersLoaded || !formLoaded) return;
+    if (!formData || Object.keys(formData).length === 0) return;
+    const groups = getEngineModelGroups(systemInfo, {
+      includeLocalCli: useLocalWhisper,
+      asrProviders,
+    });
+    if (!groups.length) return;
+    const currentValid = groups.some((g) =>
+      isEngineModelSelected(g, {
+        engine: formData.transcriptionEngine as TranscriptionEngine | undefined,
+        model: formData.model,
+        asrProviderId: formData.asrProviderId,
+      }),
+    );
+    if (currentValid) return;
+    const next = pickDefaultEngineModel(
+      groups,
+      formData.transcriptionEngine === 'parakeet'
+        ? { engine: 'parakeet', model: formData.model }
+        : (lastUsedTranscription ?? undefined),
+    );
+    if (next) {
+      form.setValue('transcriptionEngine', next.engine);
+      form.setValue('model', next.model);
+      form.setValue('asrProviderId', next.asrProviderId ?? '');
+    }
+  }, [
+    inputKind,
+    systemInfo,
+    systemInfoLoaded,
+    providersLoaded,
+    formLoaded,
+    useLocalWhisper,
+    asrProviders,
+    lastUsedTranscription,
+    formData?.transcriptionEngine,
+    formData?.model,
+    formData?.asrProviderId,
+    form,
+  ]);
+
+  // Translation service default correction (translation provider is only needed when translate is checked)
+  useEffect(() => {
+    if (!translateOn || !providers.length || !formLoaded) return;
+    const current = formData?.translateProvider;
+    const valid = providers.some((p: any) => p.id === current);
+    if (current && current !== '-1' && valid) return;
+    form.setValue(
+      'translateProvider',
+      resolveDefaultTranslateProviderId(providers as any[], current),
+    );
+  }, [translateOn, providers, formLoaded, formData?.translateProvider, form]);
+
+  // Task-specific settings are recovered from this wizard's draft only.
+  const { engineOptions } = useTtsEngineOptions();
+  const [dubPersisted, setDubPersisted] = useState<PersistedDubbing>({
+    engineKey: '',
+    voice: '',
+    globalSpeed: 1,
+    cloneQuality: 'standard',
+    localConcurrency: 1,
+  } as PersistedDubbing);
+  const selectedDubbing = resolveDubbingSelection(dubPersisted, engineOptions);
+  const activeEngine = engineOptions.find(
+    (option) => option.key === selectedDubbing.engineKey && option.ready,
+  );
+  const activeVoice = selectedDubbing.voice;
+  const pipelineDub = dubbingConfigFromSelection(selectedDubbing);
+  const updateDubbing = (next: Partial<PipelineDubConfig>) => {
+    const { engine, ...fields } = next;
+    setDubPersisted({
+      ...fields,
+      engineKey: dubbingEngineKey(engine),
+      voice: fields.voice || '',
+    });
+  };
+
+  const automaticDubLanguage = resolveTtsLanguage({
+    subtitleLanguage: translateOn
+      ? formData?.targetLanguage
+      : formData?.sourceLanguage,
+    voiceLanguage: activeEngine?.voices.find((v) => v.id === activeVoice)?.lang,
+  });
+  const effectiveDubLanguage = resolveTtsLanguage({
+    language: dubPersisted.language,
+    subtitleLanguage: automaticDubLanguage,
+  });
+  const unsupportedDubLanguage =
+    activeEngine?.kind === 'local'
+      ? localTtsLanguageError(
+          activeEngine.key.slice('local:'.length),
+          effectiveDubLanguage,
+        )
+      : undefined;
+
+  // Shared editors consume the actual task config; metadata cannot replace saved choices.
+  const [composeConfig, setComposeConfig] = useState<PipelineComposeConfig>(
+    () => initialComposeConfig(tMerge),
+  );
+  const composeOptions = useComposeOptions(videoOn);
+  const composeSubtitle = composeConfig.subtitle;
+  const composeStyleId = composeConfig.styleId || '';
+  const composeQuality = composeConfig.videoQuality || 'original';
+  const composeEncoder = composeConfig.encoderMode || 'cpu';
+  useEffect(() => {
+    if (!composeOptions.loaded || composeConfig.style || !composeConfig.styleId)
+      return;
+    const next = selectComposeStyle(
+      composeConfig,
+      composeConfig.styleId,
+      composeOptions.styles,
+      tMerge,
+    );
+    if (next !== composeConfig) setComposeConfig(next);
+  }, [composeOptions.loaded, composeOptions.styles, composeConfig, tMerge]);
+  const updateCompose = (next: PipelineComposeConfig) => {
+    setComposeConfig(next);
+  };
+  const buildComposePayload = () =>
+    withComposeDefaults(composeConfig, composeOptions.preferences);
+
+  // ── Manual gates (shown when downstream cost-incurring stages exist; subtitle review defaults on, dubbing confirmation defaults off) ────
+  const gatesVisible = dubOn || videoOn;
+  const [subtitleGateOn, setSubtitleGateOn] = useState(true);
+  const [dubbingGateOn, setDubbingGateOn] = useState(false);
+
+  // Subtitles in pairing mode are user-prepared and usually need no further review: default off when entering pairing, restore default on when leaving
+  const prevKindRef = useRef<typeof inputKind>(inputKind);
+  useEffect(() => {
+    if (prevKindRef.current === inputKind) return;
+    if (inputKind === 'paired') setSubtitleGateOn(false);
+    else if (prevKindRef.current === 'paired') setSubtitleGateOn(true);
+    prevKindRef.current = inputKind;
+  }, [inputKind]);
+
+  // ── Recipe prefill (?recipe=<id>): built-ins from constants, user recipes via IPC ─────────────────────
+  const recipeId =
+    typeof router.query.recipe === 'string' ? router.query.recipe : '';
+  const appliedRecipeRef = useRef(false);
+  const [pendingRecipeConfig, setPendingRecipeConfig] =
+    useState<Partial<IFormData> | null>(null);
+  /** Applied user recipe name: stored in task snapshot and shown in task page title (built-in recipes are unnamed) */
+  const [appliedRecipeName, setAppliedRecipeName] = useState<string | null>(
+    null,
+  );
+  useEffect(() => {
+    if (!recipeId || appliedRecipeRef.current) return;
+    appliedRecipeRef.current = true;
+    (async () => {
+      let recipe = BUILTIN_RECIPES.find((r) => r.id === recipeId) ?? null;
+      if (!recipe) {
+        const list = ((await window?.ipc?.invoke('recipes:list')) ??
+          []) as TaskRecipe[];
+        recipe = list.find((r) => r.id === recipeId) ?? null;
+      }
+      // Stale reference (recipe was deleted): silently fall back to blank wizard
+      if (!recipe) return;
+      const prefill = recipeToWizardPrefill(recipe);
+      setGoals(prefill.goals);
+      setSubtitleGateOn(prefill.subtitleGateOn);
+      setDubbingGateOn(prefill.dubbingGateOn);
+      if (prefill.config) setPendingRecipeConfig(prefill.config);
+      setAppliedRecipeName(recipe.name?.trim() || null);
+      if (!recipe.builtin) {
+        toast.success(t('wizard.recipe.applied', { name: recipe.name }));
+      }
+    })();
+  }, [recipeId, t]);
+
+  // Recipe config shallow merge: wait for local form defaults to load before applying (missing fields fall back to defaults;
+  // unavailable engines/providers are handled by existing readiness checks and default corrections)
+  useEffect(() => {
+    if (!pendingRecipeConfig || !formLoaded) return;
+    const {
+      dub,
+      compose,
+      gates: _gates,
+      taskType: _taskType,
+      manuscriptPath: _manuscriptPath,
+      manuscriptName: _manuscriptName,
+      ...subtitleFields
+    } = pendingRecipeConfig;
+    form.reset({ ...form.getValues(), ...subtitleFields });
+    if (dub) updateDubbing(dub);
+    if (compose) {
+      const next = { ...initialComposeConfig(tMerge), ...compose };
+      if (compose.styleId && !compose.style) delete next.style;
+      updateCompose(next);
+    }
+    setPendingRecipeConfig(null);
+  }, [pendingRecipeConfig, formLoaded, form, setDubPersisted]);
+
+  const restoreWizardDraft = () => {
+    const draft = recoveryDraft;
+    if (!draft) return;
+    draftInitializedRef.current = true;
+    setFiles(draft.files);
+    draftProjectIdRef.current = draft.id || uuidv4();
+    if (draft.goals && !router.query.goals)
+      setGoals({ translate: false, dub: false, video: false, ...draft.goals });
+    if (draft.config) hydrateSnapshot(draft.config);
+    if (Array.isArray(draft.manualPairs))
+      setManualPairs(new Map(draft.manualPairs));
+    if (Array.isArray(draft.manualManuscriptPairs))
+      setManualManuscriptPairs(new Map(draft.manualManuscriptPairs));
+    if (draft.pipeline) {
+      const pipeline = draft.pipeline;
+      setDubPersisted(pipeline.dubbing as PersistedDubbing);
+      setComposeConfig(
+        pipeline.compose || {
+          subtitle: pipeline.subtitle,
+          styleId: pipeline.styleId,
+          videoQuality: pipeline.quality as VideoQuality,
+          encoderMode: pipeline.encoder as EncoderMode,
+        },
+      );
+      setSubtitleGateOn(pipeline.subtitleGate);
+      setDubbingGateOn(pipeline.dubbingGate);
+      setAppliedRecipeName(pipeline.recipeName);
+      // Pair detection must not replace the saved gate on the following render.
+      const hasMedia = draft.files.some(
+        (file) =>
+          !isSubtitleFile(file.filePath) && !isManuscriptPath(file.filePath),
+      );
+      const hasSubtitle = draft.files.some(
+        (file) =>
+          isSubtitleFile(file.filePath) && !isManuscriptPath(file.filePath),
+      );
+      prevKindRef.current =
+        hasMedia && hasSubtitle
+          ? 'paired'
+          : hasMedia
+            ? 'media'
+            : hasSubtitle
+              ? 'subtitle'
+              : null;
+    }
+    setRestoredDraftCount(draft.files.length);
+    setRecoveryDraft(null);
+  };
+
+  // An explicit launchpad handoff resumes the exact persisted snapshot. Ordinary
+  // visits still require confirmation before recovering an interrupted draft.
+  useEffect(() => {
+    if (recoveryDraft?.id && router.query.draft === recoveryDraft.id) {
+      restoreWizardDraft();
+    }
+  }, [recoveryDraft, router.query.draft]);
+
+  const discardWizardDraft = () => {
+    draftInitializedRef.current = true;
+    taskDraftManager.clearDraft();
+    setRecoveryDraft(null);
+    clearDraft();
+  };
+
+  const retryReadDraft = () => {
+    const draft = taskDraftManager.getDraft();
+    if (taskDraftManager.hasUnreadableDraft) return;
+    setDraftReadFailed(false);
+    setDraftStorageFailed(false);
+    if (draft?.files.length) setRecoveryDraft(draft);
+    else draftInitializedRef.current = true;
+  };
+
+  const persistWizardDraft = useCallback(() => {
+    if (!formLoaded) return false;
+    const previous = taskDraftManager.getDraft();
+    const saved = taskDraftManager.saveDraft({
+      id: draftProjectIdRef.current,
+      submission:
+        previous?.id === draftProjectIdRef.current
+          ? previous.submission
+          : undefined,
+      files,
+      goals,
+      manualPairs: Array.from(manualPairs.entries()),
+      manualManuscriptPairs: Array.from(manualManuscriptPairs.entries()),
+      config: formData,
+      pipeline: {
+        dubbing: dubPersisted,
+        compose: composeConfig,
+        subtitle: composeSubtitle,
+        styleId: composeStyleId,
+        quality: composeQuality,
+        encoder: composeEncoder,
+        subtitleGate: subtitleGateOn,
+        dubbingGate: dubbingGateOn,
+        recipeName: appliedRecipeName,
+      },
+      savedAt: Date.now(),
+    });
+    setDraftStorageFailed(!saved);
+    return saved;
+  }, [
+    files,
+    goals,
+    manualPairs,
+    manualManuscriptPairs,
+    formData,
+    formLoaded,
+    recoveryDraft,
+    dubPersisted,
+    composeConfig,
+    composeSubtitle,
+    composeStyleId,
+    composeQuality,
+    composeEncoder,
+    subtitleGateOn,
+    dubbingGateOn,
+    appliedRecipeName,
+  ]);
+
+  // Persist the entire task intent after each committed change, including before refresh.
+  useEffect(() => {
+    if (
+      !draftInitializedRef.current ||
+      !formLoaded ||
+      recoveryDraft ||
+      draftReadFailed ||
+      draftConsumedRef.current
+    )
+      return;
+    persistWizardDraft();
+  }, [persistWizardDraft, formLoaded, recoveryDraft, draftReadFailed]);
+
+  useNavigationGuard('task-wizard-storage', {
+    getIsDirty: () =>
+      files.length > 0 &&
+      taskDraftManager.storageFailed &&
+      !draftConsumedRef.current,
+    isDirty:
+      files.length > 0 && draftStorageFailed && !draftConsumedRef.current,
+    onSave: async () => persistWizardDraft(),
+    onDiscard: () => {
+      taskDraftManager.clearDraft();
+    },
+  });
+
+  // ── Stage chain and readiness check ──────────────────────────────────────────────────────
+  const chips = useMemo(() => {
+    const list: Array<{ key: string; label: string; icon: React.ElementType }> =
+      [];
+    if (inputKind !== 'subtitle' && inputKind !== 'paired') {
+      list.push({
+        key: 'transcribe',
+        label: t('stage.transcribe'),
+        icon: Mic2,
+      });
+      const hasAnyManuscript =
+        Boolean(formData?.manuscriptPath) ||
+        pairedManuscriptByMediaPath.size > 0;
+      if (hasAnyManuscript) {
+        list.push({
+          key: 'manuscript',
+          label: t('stage.manuscript'),
+          icon: FileText,
+        });
+      }
+    }
+    if (translateOn) {
+      list.push({
+        key: 'translate',
+        label: t('stage.translate'),
+        icon: Languages,
+      });
+    }
+    if (inputKind !== 'subtitle' && formData?.speakerDiarization === true) {
+      list.push({
+        key: 'speakerDiarization',
+        label: t('stage.speakerDiarization'),
+        icon: UsersRound,
+      });
+    }
+    if (dubOn) {
+      list.push({ key: 'dub', label: t('stage.dubbing'), icon: AudioLines });
+    }
+    if (videoOn) {
+      list.push({ key: 'compose', label: t('stage.compose'), icon: Film });
+    }
+    return list;
+  }, [
+    inputKind,
+    formData?.manuscriptPath,
+    formData?.speakerDiarization,
+    pairedManuscriptByMediaPath,
+    translateOn,
+    dubOn,
+    videoOn,
+    t,
+  ]);
+
+  interface BlockerAction {
+    label: string;
+    onClick: () => void;
+    variant?: 'outline' | 'default' | 'secondary' | 'ghost' | 'link';
+  }
+
+  interface BlockerItem {
+    key: string;
+    text: string;
+    href?: string;
+    actions?: BlockerAction[];
+  }
+
+  const blockers = useMemo(() => {
+    const list: BlockerItem[] = [];
+    if (!files.length) {
+      list.push({ key: 'files', text: t('wizard.blockNoFiles') });
+      return list;
+    }
+    if (inputKind === 'media') {
+      const readiness = validateTaskConfigReady({
+        files,
+        typeDef: configTypeDef,
+        formData,
+        systemInfo,
+        asrProviders,
+        providers,
+        includeLocalCli: useLocalWhisper,
+        translateOn,
+      });
+      if (hasUnavailableParakeetModel(systemInfo, formData)) {
+        list.push({
+          key: 'model',
+          text: t('parakeet.modelUnavailable', {
+            model: formData?.model || 'Parakeet',
+          }),
+          href: `/${locale}/engines`,
+        });
+      } else if (readiness.errors.some((error) => error.startsWith('model_'))) {
+        list.push({
+          key: 'model',
+          text: t('wizard.blockNoModel'),
+          href: `/${locale}/engines`,
+        });
+      }
+    }
+    if (
+      inputKind !== 'subtitle' &&
+      formData?.speakerDiarization === true &&
+      (!systemInfo?.speakerDiarizationModelInstalled ||
+        !systemInfo?.speakerDiarizationRuntimeInstalled)
+    ) {
+      list.push({
+        key: 'speaker',
+        text: t('readiness.speaker_diarization_unavailable'),
+        href: `/${locale}/engines`,
+      });
+    }
+    // Pairing mode: each video must have a paired subtitle (remove or add subtitles first if unpaired)
+    if (pairing && pairing.unpairedMedia.length > 0) {
+      list.push({
+        key: 'pair',
+        text: t('wizard.blockUnpairedMedia', {
+          count: pairing.unpairedMedia.length,
+        }),
+      });
+    }
+    if (translateOn) {
+      if (!formData?.targetLanguage || formData.targetLanguage === 'auto')
+        list.push({
+          key: 'target-language',
+          text: t('readiness.target_language_required'),
+        });
+      const provider = providers.find(
+        (p: any) => p.id === formData?.translateProvider,
+      );
+      if (!provider || !isProviderConfigured(provider)) {
+        const alternative = providers.find(
+          (candidate: any) =>
+            candidate.id ===
+            resolveDefaultTranslateProviderId(providers as any[]),
+        );
+        list.push({
+          key: 'provider',
+          text: t('wizard.blockNoProvider'),
+          href: `/${locale}/translation`,
+          actions: alternative
+            ? [
+                {
+                  label: t('home:useTranslationService', {
+                    name: alternative.name,
+                  }),
+                  onClick: () =>
+                    form.setValue('translateProvider', alternative.id, {
+                      shouldDirty: true,
+                    }),
+                },
+              ]
+            : undefined,
+        });
+      } else if (
+        formData?.subtitleTranslationStyle === 'conversational' &&
+        !provider.isAi
+      ) {
+        list.push({
+          key: 'translation-style',
+          text: t('readiness.translation_style_requires_ai'),
+          actions: [
+            {
+              label: t('presets.language.neutral'),
+              onClick: () =>
+                form.setValue('subtitleTranslationStyle', 'neutral', {
+                  shouldDirty: true,
+                }),
+            },
+          ],
+        });
+      }
+    }
+    if (
+      dubOn &&
+      (!activeEngine ||
+        !activeEngine.voices.some((voice) => voice.id === activeVoice))
+    ) {
+      list.push({
+        key: 'tts',
+        text: t('wizard.blockNoTts'),
+        href: `/${locale}/ttsServices`,
+      });
+    }
+    if (dubOn && unsupportedDubLanguage) {
+      list.push({
+        key: 'tts-language',
+        text: commonT('ttsLanguageUnsupported', {
+          language: unsupportedDubLanguage,
+        }),
+      });
+    }
+    if (goals.video && !videoAllowed) {
+      list.push({
+        key: 'video',
+        text:
+          inputKind === 'subtitle'
+            ? t('wizard.blockVideoNeedsMedia')
+            : t('wizard.blockVideoNeedsVideoStream'),
+      });
+    }
+    if (
+      !translateOn &&
+      !dubOn &&
+      !videoOn &&
+      (inputKind === 'subtitle' || inputKind === 'paired')
+    ) {
+      list.push({ key: 'goal', text: t('wizard.blockNoGoal') });
+    }
+    if (translateOn && formData?.generateSummary === true) {
+      const summaryBlock = validateSummaryProvider(formData, providers);
+      if (summaryBlock) {
+        list.push({
+          key: 'summary',
+          text:
+            summaryBlock === 'follow'
+              ? t('wizard.blockSummaryFollow')
+              : t('wizard.blockSummaryProviderInvalid'),
+          href:
+            summaryBlock === 'invalid' ? `/${locale}/translation` : undefined,
+          actions: [
+            // Quick action A: disable summary with one click (unblock)
+            {
+              label: t('wizard.summaryActionDisable'),
+              onClick: () => {
+                form.setValue('generateSummary', false, { shouldDirty: true });
+              },
+            },
+            // Quick action B: adjust summary (open popover and smoothly scroll to control)
+            {
+              label: t('wizard.summaryActionAdjust'),
+              onClick: () => {
+                setSummaryPopoverOpen(true);
+                const el = document.getElementById('summary-control-container');
+                el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              },
+            },
+          ],
+        });
+      }
+    }
+    // AI subtitle refinement (openspec: add-ai-subtitle-refine D9 instant validation):
+    // Enabled refinement whose follow target cannot be resolved (translation off / non-AI) and not explicitly specified,
+    // or whose explicitly specified provider is invalid -> block start to avoid runtime fallback.
+    if (inputKind === 'media') {
+      const refineValidation = validateRefineProviderConfig({
+        formData,
+        providers,
+        translateOn,
+      });
+
+      if (!refineValidation.valid) {
+        const text = getRefineValidationErrorMessage(
+          refineValidation,
+          t,
+          commonT,
+        );
+        const actions: BlockerAction[] = [];
+
+        // Quick action A: disable with one click (unblock)
+        if (refineValidation.feature === 'both') {
+          actions.push({
+            label: t('wizard.refineActionDisableBoth'),
+            onClick: () => {
+              form.setValue('aiSegmentation', false, { shouldDirty: true });
+              form.setValue('aiCorrection', false, { shouldDirty: true });
+            },
+          });
+        } else if (refineValidation.feature === 'correction') {
+          actions.push({
+            label: t('wizard.refineActionDisableCorrection'),
+            onClick: () => {
+              form.setValue('aiCorrection', false, { shouldDirty: true });
+            },
+          });
+        } else if (refineValidation.feature === 'segmentation') {
+          actions.push({
+            label: t('wizard.refineActionDisableSegmentation'),
+            onClick: () => {
+              form.setValue('aiSegmentation', false, { shouldDirty: true });
+            },
+          });
+        }
+
+        // Quick action B: select a configured AI provider with one click (if available)
+        const availableAiProviders = providers.filter(
+          (p: any) => p?.isAi && isProviderConfigured(p),
+        );
+        if (availableAiProviders.length > 0) {
+          const candidate =
+            availableAiProviders.find(
+              (p: any) => p.id !== formData?.refineProvider,
+            ) || availableAiProviders[0];
+          const candidateName = commonT(`provider.${candidate.name}`, {
+            defaultValue: candidate.name,
+          });
+          actions.push({
+            label: t('wizard.refineActionUseProvider', {
+              name: candidateName,
+            }),
+            onClick: () => {
+              form.setValue('refineProvider', candidate.id, {
+                shouldDirty: true,
+              });
+            },
+          });
+        }
+
+        // Quick action C: adjust refinement config (open popover and smoothly scroll to control)
+        actions.push({
+          label: t('wizard.refineActionAdjust'),
+          onClick: () => {
+            setRefinePopoverOpen(true);
+            const el = document.getElementById('ai-refine-control-container');
+            el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          },
+        });
+
+        list.push({
+          key: 'refine',
+          text,
+          actions,
+          href:
+            refineValidation.reason === 'provider-invalid' ||
+            refineValidation.reason === 'provider-unconfigured'
+              ? `/${locale}/translation`
+              : undefined,
+        });
+      }
+    }
+    return list;
+  }, [
+    files.length,
+    inputKind,
+    pairing,
+    systemInfo,
+    useLocalWhisper,
+    asrProviders,
+    translateOn,
+    providers,
+    formData?.translateProvider,
+    formData?.generateSummary,
+    formData?.summaryProvider,
+    formData?.subtitleTranslationStyle,
+    formData?.transcriptionEngine,
+    formData?.model,
+    formData?.asrProviderId,
+    formData?.targetLanguage,
+    formData?.aiSegmentation,
+    formData?.aiCorrection,
+    formData?.refineProvider,
+    formData?.speakerDiarization,
+    dubOn,
+    activeEngine,
+    activeVoice,
+    unsupportedDubLanguage,
+    commonT,
+    goals.video,
+    videoAllowed,
+    videoOn,
+    locale,
+    t,
+    form,
+  ]);
+
+  const canStart =
+    formLoaded &&
+    dependencies.loaded &&
+    (!videoOn || composeOptions.loaded) &&
+    files.length > 0 &&
+    blockers.length === 0;
+
+  // ── Save as recipe: bundle {goals, accepts, config(subtitle section + dub + compose + gates)} ─────
+  const [recipeDialogOpen, setRecipeDialogOpen] = useState(false);
+  const [recipeName, setRecipeName] = useState('');
+  const [savingRecipe, setSavingRecipe] = useState(false);
+  const handleSaveRecipe = async () => {
+    const name = recipeName.trim();
+    if (!name || savingRecipe) return;
+    setSavingRecipe(true);
+    try {
+      const config: Partial<IFormData> = {
+        ...formData,
+      };
+      delete config.taskType;
+      delete config.dub;
+      delete config.compose;
+      delete config.gates;
+      // Reference manuscripts belong to a single task input; omit from reusable recipes to avoid misusing old file paths next time.
+      delete config.manuscriptPath;
+      delete config.manuscriptName;
+      if (dubOn && pipelineDub.engine)
+        config.dub = pipelineDub as PipelineDubConfig;
+      if (videoOn) config.compose = buildComposePayload();
+      if (gatesVisible) {
+        config.gates = {
+          subtitle: subtitleGateOn ? 'manual' : 'auto',
+          ...(dubOn ? { dubbing: dubbingGateOn ? 'manual' : 'auto' } : {}),
+        };
+      }
+      const saved = await window?.ipc?.invoke('recipes:save', {
+        name,
+        goals: { translate: translateOn, dub: dubOn, video: videoOn },
+        // Pairing is a file mode rather than a recipe attribute: save recipe under media entry (wizard auto-pairs on drop)
+        accepts: inputKind === 'subtitle' ? 'subtitle' : 'media',
+        config,
+      });
+      if (saved) {
+        toast.success(t('wizard.recipe.saved', { name }));
+        setRecipeDialogOpen(false);
+        setRecipeName('');
+        // Tasks saved and run directly also count as "from this recipe", with title following the recipe name
+        setAppliedRecipeName(name);
+      }
+    } finally {
+      setSavingRecipe(false);
+    }
+  };
+
+  // ── start ──────────────────────────────────────────────────────────────────
+  const submission = useTaskSubmission({
+    readPending: () => taskDraftManager.getDraft()?.submission,
+    savePending: (pending) => {
+      if (!taskDraftManager.patchDraft({ submission: pending })) {
+        setDraftStorageFailed(true);
+        throw new Error(commonT('draftRecovery.wizardStorageFailed'));
+      }
+    },
+  });
+  const { starting } = submission;
+  const handleStart = async () => {
+    if (!canStart || starting) return;
+    try {
+      const submittedDraft = taskDraftManager.getDraft();
+      const taskFiles =
+        inputKind === 'paired'
+          ? pairing!.pairs.map((p) => ({
+              ...p.media,
+              providedSubtitlePath: p.subtitle.filePath,
+            }))
+          : inputKind === 'subtitle'
+            ? subtitleFiles
+            : mediaFiles.map((m) => {
+                const pairedScript = pairedManuscriptByMediaPath.get(
+                  m.filePath,
+                );
+                const manualVal = manualManuscriptPairs.get(m.filePath);
+                if (manualVal === '__none__') {
+                  return { ...m, manuscriptPath: '__none__' };
+                }
+                if (pairedScript) {
+                  const msPath = pairedScript.filePath;
+                  const msName =
+                    ('fileName' in pairedScript &&
+                    typeof pairedScript.fileName === 'string'
+                      ? pairedScript.fileName
+                      : null) || msPath.split(/[\\/]/).pop();
+                  return {
+                    ...m,
+                    manuscriptPath: msPath,
+                    manuscriptName: msName,
+                  };
+                }
+                return m;
+              });
+      const projectId = draftProjectIdRef.current;
+      // In "More settings", generate-only subtitle tasks show "Do not save" as "Filename", and submitted values match what is displayed, otherwise
+      // subtitles would end up as `<video_name>_temp.srt`. Only transform the submitted payload without mutating the form: the same form may switch to "Translate",
+      // where not saving source subtitles is expected (task pages don't have this issue: one page per task, form is edited directly on the page).
+      const sourceSave = correctedSourceSrtSaveOption(
+        typeDef.taskType,
+        formData?.sourceSrtSaveOption,
+      );
+      const payload = enforceSpeakerDiarizationTaskBoundary({
+        ...formData,
+        taskType: typeDef.taskType,
+        ...(sourceSave ? { sourceSrtSaveOption: sourceSave } : {}),
+        ...(inputKind !== 'media'
+          ? { manuscriptPath: '', manuscriptName: '' }
+          : {}),
+        ...(appliedRecipeName ? { recipeName: appliedRecipeName } : {}),
+        ...(sourceDownloadWorkItemId ? { sourceDownloadWorkItemId } : {}),
+        translateProvider: translateOn ? formData?.translateProvider : '-1',
+        ...(dubOn && pipelineDub.engine
+          ? { dub: pipelineDub as PipelineDubConfig }
+          : {}),
+        ...(videoOn ? { compose: buildComposePayload() } : {}),
+        ...(gatesVisible
+          ? {
+              gates: {
+                subtitle: subtitleGateOn ? 'manual' : 'auto',
+                ...(dubOn
+                  ? { dubbing: dubbingGateOn ? 'manual' : 'auto' }
+                  : {}),
+              },
+            }
+          : {}),
+      });
+      const outcome = await submission.submit({
+        projectId,
+        files: taskFiles,
+        typeDef,
+        formData: payload,
+        translateOn,
+      });
+      if (outcome.status === 'invalid') {
+        toast.error(t(`readiness.${outcome.readiness.errors[0]}`));
+        return;
+      }
+      if (outcome.status !== 'accepted') return;
+      // Edits made while confirmation/IPC was pending belong to the next draft.
+      draftConsumedRef.current = true;
+      const currentDraft = taskDraftManager.getDraft();
+      const intentKey = (draft: TaskDraft | null) => {
+        if (!draft) return '';
+        const { savedAt: _savedAt, submission: _submission, ...intent } = draft;
+        return taskSubmissionKey(intent);
+      };
+      if (intentKey(currentDraft) === intentKey(submittedDraft)) {
+        taskDraftManager.clearDraft();
+      } else if (currentDraft) {
+        taskDraftManager.saveDraft({
+          ...currentDraft,
+          id: uuidv4(),
+          submission: undefined,
+        });
+      }
+      router.push(`/${locale}/tasks/${typeDef.slug}?project=${projectId}`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : String(error));
+    }
+  };
+
+  // ── rendering ──────────────────────────────────────────────────────────────────
+  const goalDefs: Array<{
+    key: GoalKey | 'subtitle';
+    icon: React.ElementType;
+    checked: boolean;
+    disabled: boolean;
+    hint?: string;
+  }> = [
+    {
+      key: 'subtitle',
+      icon: FileText,
+      checked: true,
+      disabled: true,
+      hint:
+        inputKind === 'subtitle'
+          ? t('wizard.goalSubtitleHave')
+          : inputKind === 'paired'
+            ? t('wizard.goalSubtitlePaired')
+            : t('wizard.goalSubtitleAlways'),
+    },
+    {
+      key: 'translate',
+      icon: Languages,
+      checked: translateOn,
+      disabled: false,
+    },
+    { key: 'dub', icon: AudioLines, checked: dubOn, disabled: false },
+    {
+      key: 'video',
+      icon: Clapperboard,
+      checked: videoOn,
+      disabled: !videoAllowed,
+      hint: !videoAllowed
+        ? inputKind === 'subtitle'
+          ? t('wizard.goalVideoNeedsMedia')
+          : t('wizard.goalVideoNeedsVideoStream')
+        : undefined,
+    },
+  ];
+
+  if (!formLoaded)
+    return (
+      <TaskLoadStatus
+        error={formLoadError}
+        loading={formLoading}
+        onRetry={() => void reloadForm()}
+      />
+    );
+
+  if (!dependencies.loaded)
+    return (
+      <TaskLoadStatus
+        error={dependencies.error}
+        loading={dependencies.loading}
+        onRetry={() => void dependencies.load()}
+      />
+    );
+
+  return (
+    <div className="flex h-full flex-col gap-2.5 overflow-y-auto p-3">
+      <AlertDialog open={draftReadFailed}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {commonT('draftRecovery.readFailedTitle')}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {commonT('draftRecovery.readFailedDescription')}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                if (!taskDraftManager.clearDraft()) return;
+                setDraftReadFailed(false);
+                setDraftStorageFailed(false);
+                clearDraft();
+                draftInitializedRef.current = true;
+              }}
+            >
+              {commonT('draftRecovery.discard')}
+            </Button>
+            <Button onClick={retryReadDraft}>
+              {commonT('draftRecovery.retryRead')}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <AlertDialog open={Boolean(recoveryDraft)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {commonT('draftRecovery.title')}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {commonT('draftRecovery.description')}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <Button variant="outline" onClick={discardWizardDraft}>
+              {commonT('draftRecovery.discard')}
+            </Button>
+            <Button onClick={restoreWizardDraft}>
+              {commonT('draftRecovery.restore')}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      {draftStorageFailed && (
+        <div
+          role="alert"
+          className="flex shrink-0 items-center gap-3 bg-warning/10 p-3 text-sm"
+        >
+          <span className="min-w-0 flex-1">
+            {commonT('draftRecovery.wizardStorageFailed')}
+          </span>
+          <Button size="sm" variant="outline" onClick={persistWizardDraft}>
+            {commonT('saveState.retry')}
+          </Button>
+        </div>
+      )}
+      {/* Draft recovery prompt bar */}
+      {restoredDraftCount !== null && restoredDraftCount > 0 && (
+        <div className="flex items-center justify-between rounded-md border border-primary/25 bg-primary/5 px-3 py-1.5 text-xs text-primary">
+          <div className="flex items-center gap-2">
+            <Bookmark className="h-3.5 w-3.5 shrink-0" />
+            <span>
+              {t('wizard.draftRestored', { count: restoredDraftCount })}
+            </span>
+          </div>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={clearDraft}
+            className="h-6 px-2 text-[11px] hover:bg-primary/10 hover:text-primary"
+          >
+            {t('wizard.clearDraft')}
+          </Button>
+        </div>
+      )}
+
+      {/* file area */}
+      <Panel
+        className={cn(
+          'flex-none',
+          isDragging && 'border-2 border-dashed border-primary bg-primary/5',
+        )}
+      >
+        <PanelHeader
+          title={t('wizard.filesTitle')}
+          meta={
+            inputKind
+              ? inputKind === 'media'
+                ? t('wizard.detectedMedia', { count: files.length })
+                : inputKind === 'subtitle'
+                  ? t('wizard.detectedSubtitle', { count: files.length })
+                  : t('wizard.detectedPaired', {
+                      media: mediaFiles.length,
+                      paired: pairing?.pairs.length ?? 0,
+                    })
+              : undefined
+          }
+          actions={
+            <Button variant="outline" size="sm" onClick={handleImport}>
+              <Import className="h-3.5 w-3.5" />
+              {t('wizard.importFiles')}
+            </Button>
+          }
+        />
+        <div
+          className="min-h-[96px] p-2.5"
+          onDragOver={(e) => {
+            e.preventDefault();
+            setIsDragging(true);
+          }}
+          onDragLeave={(e) => {
+            e.preventDefault();
+            setIsDragging(false);
+          }}
+          onDrop={handleDrop}
+        >
+          {files.length === 0 ? (
+            <div className="flex h-20 flex-col items-center justify-center gap-1">
+              <p className="text-sm text-muted-foreground">
+                {t('wizard.dropHint')}
+              </p>
+              <p className="text-[11px] text-faint">{t('wizard.pairHint')}</p>
+            </div>
+          ) : (
+            <div className="max-h-80 space-y-1.5 overflow-y-auto">
+              {/* Media rows: two columns on wider screens (shows more at once in batch mode); pairing mode merges paired
+                  subtitles into this row (can be changed via dropdown or picked from disk) */}
+              {mediaFiles.length > 0 && (
+                <ul className="grid gap-1 sm:grid-cols-2">
+                  {mediaFiles.map((file) => {
+                    const paired = pairing
+                      ? pairedSubtitleByMediaPath.get(file.filePath)
+                      : undefined;
+                    return (
+                      <li
+                        key={file.filePath}
+                        className="flex min-w-0 items-center gap-2 rounded-md border border-border bg-panel-2 px-2.5 py-1 text-xs"
+                      >
+                        <Film className="h-3.5 w-3.5 flex-none text-faint" />
+                        <span
+                          className="min-w-0 flex-1 truncate"
+                          title={file.filePath}
+                        >
+                          {file.fileName}
+                          {file.fileExtension}
+                        </span>
+                        {pairing && (
+                          <Select
+                            value={paired?.filePath ?? ''}
+                            onValueChange={(v) =>
+                              assignSubtitle(file.filePath, v)
+                            }
+                          >
+                            <SelectTrigger
+                              className={cn(
+                                'h-7 w-[200px] flex-none gap-1 px-2 text-xs',
+                                paired
+                                  ? 'border-success/40 text-success'
+                                  : 'border-warning/60 text-warning',
+                              )}
+                              title={paired?.filePath}
+                            >
+                              <FileText className="h-3 w-3 flex-none" />
+                              <SelectValue
+                                placeholder={t('wizard.pairSelectPlaceholder')}
+                              />
+                            </SelectTrigger>
+                            <SelectContent className="max-w-[420px]">
+                              {pairableSubtitles.map((sub) => {
+                                const owner = subtitleOwnerByPath.get(
+                                  sub.filePath,
+                                );
+                                const takenElsewhere =
+                                  owner != null && owner !== file.filePath;
+                                return (
+                                  <SelectItem
+                                    key={sub.filePath}
+                                    value={sub.filePath}
+                                    textValue={`${sub.fileName}${sub.fileExtension}`}
+                                  >
+                                    <span className="flex min-w-0 items-center gap-2">
+                                      <span className="truncate">
+                                        {sub.fileName}
+                                        {sub.fileExtension}
+                                      </span>
+                                      {takenElsewhere && (
+                                        <span className="flex-none text-[11px] text-muted-foreground">
+                                          {t('wizard.pairAttached')}
+                                        </span>
+                                      )}
+                                    </span>
+                                  </SelectItem>
+                                );
+                              })}
+                            </SelectContent>
+                          </Select>
+                        )}
+                        {pairing && (
+                          <button
+                            type="button"
+                            aria-label={t('wizard.pairBrowse')}
+                            title={t('wizard.pairBrowse')}
+                            className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                            onClick={() => handleBrowseSubtitle(file.filePath)}
+                          >
+                            <Upload className="h-3 w-3" />
+                          </button>
+                        )}
+                        {!pairing && inputKind === 'media' && (
+                          <div className="flex items-center gap-1 flex-none">
+                            {pairedManuscriptByMediaPath.get(file.filePath) ? (
+                              <div
+                                className="flex items-center gap-1 rounded border border-primary/30 bg-primary/[0.08] px-1.5 py-0.5 text-[11px] text-primary"
+                                title={
+                                  pairedManuscriptByMediaPath.get(file.filePath)
+                                    ?.filePath
+                                }
+                              >
+                                <FileText className="h-3 w-3 flex-none" />
+                                <span className="max-w-[120px] truncate">
+                                  {t('manuscript.tagSpecific', {
+                                    name:
+                                      'fileName' in
+                                      pairedManuscriptByMediaPath.get(
+                                        file.filePath,
+                                      )!
+                                        ? (
+                                            pairedManuscriptByMediaPath.get(
+                                              file.filePath,
+                                            ) as any
+                                          ).fileName
+                                        : pairedManuscriptByMediaPath
+                                            .get(file.filePath)
+                                            ?.filePath.split(/[\\/]/)
+                                            .pop() || '',
+                                  })}
+                                </span>
+                                <button
+                                  type="button"
+                                  aria-label={t('manuscript.unlinkScript')}
+                                  title={t('manuscript.unlinkScript')}
+                                  className="rounded p-0.5 hover:bg-primary/20"
+                                  onClick={() =>
+                                    assignManuscript(file.filePath, '__none__')
+                                  }
+                                >
+                                  <X className="h-3 w-3" />
+                                </button>
+                              </div>
+                            ) : manualManuscriptPairs.get(file.filePath) ===
+                              '__none__' ? (
+                              <div className="flex items-center gap-1 rounded border border-border bg-muted/40 px-1.5 py-0.5 text-[11px] text-muted-foreground">
+                                <span>{t('manuscript.skipScript')}</span>
+                                <button
+                                  type="button"
+                                  aria-label={t('manuscript.changeScript')}
+                                  title={t('manuscript.changeScript')}
+                                  className="rounded p-0.5 hover:bg-muted"
+                                  onClick={() =>
+                                    assignManuscript(file.filePath, '')
+                                  }
+                                >
+                                  <RotateCcw className="h-3 w-3" />
+                                </button>
+                              </div>
+                            ) : formData?.manuscriptPath ? (
+                              <div
+                                className="flex items-center gap-1 rounded border border-border/60 bg-muted/20 px-1.5 py-0.5 text-[11px] text-muted-foreground"
+                                title={formData.manuscriptPath}
+                              >
+                                <FileText className="h-3 w-3 flex-none opacity-60" />
+                                <span className="max-w-[120px] truncate">
+                                  {t('manuscript.tagGlobal', {
+                                    name:
+                                      formData?.manuscriptName ||
+                                      formData.manuscriptPath
+                                        .split(/[\\/]/)
+                                        .pop() ||
+                                      '',
+                                  })}
+                                </span>
+                                <button
+                                  type="button"
+                                  aria-label={t('manuscript.changeScript')}
+                                  title={t('manuscript.changeScript')}
+                                  className="rounded p-0.5 hover:bg-muted"
+                                  onClick={() =>
+                                    handleBrowseManuscript(file.filePath)
+                                  }
+                                >
+                                  <Upload className="h-3 w-3" />
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                className="flex items-center gap-1 rounded border border-dashed border-border px-1.5 py-0.5 text-[11px] text-muted-foreground hover:border-primary/50 hover:text-primary transition-colors"
+                                onClick={() =>
+                                  handleBrowseManuscript(file.filePath)
+                                }
+                                title={t('manuscript.hint')}
+                              >
+                                <FileText className="h-3 w-3" />
+                                {t('manuscript.addScript')}
+                              </button>
+                            )}
+
+                            {manuscriptFiles.length > 0 && (
+                              <Select
+                                value={
+                                  manualManuscriptPairs.get(file.filePath) ===
+                                  '__none__'
+                                    ? '__none__'
+                                    : (pairedManuscriptByMediaPath.get(
+                                        file.filePath,
+                                      )?.filePath ?? '')
+                                }
+                                onValueChange={(v) =>
+                                  assignManuscript(file.filePath, v)
+                                }
+                              >
+                                <SelectTrigger
+                                  className="h-6 w-6 p-0 border-none bg-transparent hover:bg-muted"
+                                  title={t('manuscript.changeScript')}
+                                >
+                                  <ChevronRight className="h-3 w-3 rotate-90 text-muted-foreground" />
+                                </SelectTrigger>
+                                <SelectContent className="max-w-[360px]">
+                                  <SelectItem value="__none__">
+                                    {t('manuscript.skipScript')}
+                                  </SelectItem>
+                                  {formData?.manuscriptPath && (
+                                    <SelectItem value="">
+                                      {t('manuscript.tagGlobal', {
+                                        name:
+                                          formData.manuscriptName ||
+                                          formData.manuscriptPath
+                                            .split(/[\\/]/)
+                                            .pop() ||
+                                          '',
+                                      })}
+                                    </SelectItem>
+                                  )}
+                                  {manuscriptFiles.map((sub) => (
+                                    <SelectItem
+                                      key={sub.filePath}
+                                      value={sub.filePath}
+                                    >
+                                      {sub.fileName}
+                                      {sub.fileExtension}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            )}
+                          </div>
+                        )}
+                        <button
+                          type="button"
+                          aria-label={t('wizard.removeFile')}
+                          className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                          onClick={() => removeMediaRow(file.filePath)}
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+              {/* Subtitle rows: all shown for subtitle-only tasks; pairing mode only lists unpaired ones (can be picked in media rows above) */}
+              {(pairing
+                ? pairing.unpairedSubtitles.length > 0
+                : inputKind === 'subtitle') && (
+                <ul className="grid gap-1 sm:grid-cols-2">
+                  {(pairing ? pairing.unpairedSubtitles : subtitleFiles).map(
+                    (file) => (
+                      <li
+                        key={file.filePath}
+                        className="flex min-w-0 items-center gap-2 rounded-md border border-border bg-panel-2 px-2.5 py-1 text-xs"
+                      >
+                        <FileText className="h-3.5 w-3.5 flex-none text-faint" />
+                        <span
+                          className="min-w-0 flex-1 truncate"
+                          title={file.filePath}
+                        >
+                          {file.fileName}
+                          {file.fileExtension}
+                        </span>
+                        {pairing && (
+                          <span className="flex-none rounded-full border border-warning/40 bg-warning/[0.08] px-2 py-0.5 text-[11px] text-warning">
+                            {t('wizard.pairUnmatched')}
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          aria-label={t('wizard.removeFile')}
+                          className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                          onClick={() =>
+                            setFiles((prev) =>
+                              prev.filter((f) => f.filePath !== file.filePath),
+                            )
+                          }
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </li>
+                    ),
+                  )}
+                </ul>
+              )}
+              {/* Manuscript rows: display imported reference manuscript pool */}
+              {manuscriptFiles.length > 0 && (
+                <div className="space-y-1 pt-2 border-t border-border/50">
+                  <div className="flex items-center justify-between text-[11px] text-muted-foreground px-0.5">
+                    <span>
+                      {t('manuscript.label')} ({manuscriptFiles.length})
+                    </span>
+                    {manuscriptPairing &&
+                      manuscriptPairing.unpairedManuscripts.length > 0 && (
+                        <span className="text-warning text-[10px]">
+                          {t('manuscript.unpairedNonBlockingHint')}
+                        </span>
+                      )}
+                  </div>
+                  <ul className="grid gap-1 sm:grid-cols-2">
+                    {manuscriptFiles.map((file) => {
+                      const isMatched = Array.from(
+                        pairedManuscriptByMediaPath.values(),
+                      ).some((m) => m.filePath === file.filePath);
+                      return (
+                        <li
+                          key={file.filePath}
+                          className="flex min-w-0 items-center gap-2 rounded-md border border-border bg-panel-2 px-2.5 py-1 text-xs"
+                        >
+                          <FileText className="h-3.5 w-3.5 flex-none text-primary/70" />
+                          <span
+                            className="min-w-0 flex-1 truncate"
+                            title={file.filePath}
+                          >
+                            {file.fileName}
+                            {file.fileExtension}
+                          </span>
+                          {isMatched ? (
+                            <span className="flex-none rounded-full border border-primary/40 bg-primary/[0.08] px-2 py-0.5 text-[11px] text-primary">
+                              {t('wizard.pairAttached')}
+                            </span>
+                          ) : (
+                            <span className="flex-none rounded-full border border-muted bg-muted/40 px-2 py-0.5 text-[11px] text-muted-foreground">
+                              {t('wizard.pairUnmatched')}
+                            </span>
+                          )}
+                          <button
+                            type="button"
+                            aria-label={t('wizard.removeFile')}
+                            className="rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                            onClick={() => {
+                              setFiles((prev) =>
+                                prev.filter(
+                                  (f) => f.filePath !== file.filePath,
+                                ),
+                              );
+                              setManualManuscriptPairs((prev) => {
+                                const next = new Map(prev);
+                                prev.forEach((sPath, mPath) => {
+                                  if (sPath === file.filePath)
+                                    next.delete(mPath);
+                                });
+                                return next;
+                              });
+                            }}
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </Panel>
+
+      {/* target product */}
+      <Panel className="flex-none">
+        <PanelHeader title={t('wizard.goalsTitle')} />
+        <div className="grid gap-2 p-2.5 sm:grid-cols-2 lg:grid-cols-4">
+          {goalDefs.map((goal) => {
+            const Icon = goal.icon;
+            return (
+              <button
+                key={goal.key}
+                type="button"
+                disabled={goal.disabled}
+                onClick={() =>
+                  goal.key !== 'subtitle' && toggleGoal(goal.key as GoalKey)
+                }
+                className={cn(
+                  'relative rounded-md border p-3 text-left transition-colors',
+                  goal.checked
+                    ? 'border-primary/50 bg-primary/[0.06]'
+                    : 'border-border bg-panel-2 hover:border-primary/30',
+                  goal.disabled && 'cursor-default opacity-70',
+                )}
+              >
+                <span
+                  className={cn(
+                    'absolute right-2.5 top-2.5 flex h-4 w-4 items-center justify-center rounded-full border',
+                    goal.checked
+                      ? 'border-primary bg-primary text-primary-foreground'
+                      : 'border-border bg-card',
+                  )}
+                >
+                  {goal.checked && <Check className="h-3 w-3" />}
+                </span>
+                <Icon className="mb-1.5 h-4 w-4 text-muted-foreground" />
+                <div className="text-[13px] font-medium">
+                  {t(`wizard.goal.${goal.key}`)}
+                </div>
+                <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
+                  {goal.hint ?? t(`wizard.goal.${goal.key}Desc`)}
+                </p>
+              </button>
+            );
+          })}
+        </div>
+        {/* Stage chain chips: lit up according to checked outputs (plain-language visualization, non-interactive) */}
+        <div className="flex flex-wrap items-center gap-1.5 border-t border-border px-3 py-2">
+          <span className="text-[11px] text-faint">
+            {t('wizard.chainLabel')}
+          </span>
+          {chips.map((chip, index) => {
+            const Icon = chip.icon;
+            const isManuscriptChip = chip.key === 'manuscript';
+            const configuredCount = isManuscriptChip
+              ? mediaFiles.filter((f) => {
+                  const manual = manualManuscriptPairs.get(f.filePath);
+                  if (manual === '__none__') return false;
+                  return Boolean(
+                    pairedManuscriptByMediaPath.get(f.filePath) ||
+                      formData?.manuscriptPath,
+                  );
+                }).length
+              : 0;
+            const chipTitle = isManuscriptChip
+              ? t('manuscript.chainTooltip', {
+                  matched: configuredCount,
+                  total: mediaFiles.length,
+                })
+              : undefined;
+
+            return (
+              <React.Fragment key={chip.key}>
+                {index > 0 && (
+                  <ChevronRight className="h-3 w-3 flex-none text-faint" />
+                )}
+                <span
+                  title={chipTitle}
+                  className="flex items-center gap-1 rounded-full border border-primary/30 bg-primary/[0.07] px-2 py-0.5 text-[11px] font-medium text-primary"
+                >
+                  <Icon className="h-3 w-3" />
+                  {chip.label}
+                  {isManuscriptChip && mediaFiles.length > 1 && (
+                    <span className="text-[10px] opacity-80">
+                      ({configuredCount}/{mediaFiles.length})
+                    </span>
+                  )}
+                </span>
+              </React.Fragment>
+            );
+          })}
+          {chips.length === 0 && (
+            <span className="text-[11px] text-muted-foreground">
+              {t('wizard.chainEmpty')}
+            </span>
+          )}
+        </div>
+      </Panel>
+
+      {/* Subtitle section config (Transcribe/Translate): reuses task page config bar */}
+      {showSubtitleConfig && (
+        <Panel className="flex-none">
+          <PanelHeader
+            title={t('wizard.subtitleConfigTitle')}
+            actions={
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-7 gap-1.5 text-xs"
+                onClick={() => openSettings()}
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5" />
+                {t('settings.title')}
+              </Button>
+            }
+          />
+          <div className="p-2.5">
+            {/* Warn in advance when engine is built-in and transcription is needed on weak CPU (advisory only, non-blocking) */}
+            {formData?.transcriptionEngine === 'builtin' &&
+              inputKind !== 'subtitle' &&
+              inputKind !== 'paired' && <CpuAdvisoryNotice className="mb-2" />}
+            <InlineConfigBar
+              form={form}
+              formData={formData}
+              systemInfo={systemInfo}
+              providers={providers}
+              asrProviders={asrProviders as any}
+              typeDef={configTypeDef}
+              useLocalWhisper={useLocalWhisper}
+              refineOpen={refinePopoverOpen}
+              onRefineOpenChange={setRefinePopoverOpen}
+              summaryOpen={summaryPopoverOpen}
+              onSummaryOpenChange={setSummaryPopoverOpen}
+              onOpenSettings={openSettings}
+            />
+          </div>
+        </Panel>
+      )}
+
+      {/* Dub configuration */}
+      <TaskSettingsSheet
+        open={settingsOpen}
+        onOpenChange={setSettingsOpen}
+        form={form}
+        formData={formData}
+        typeDef={configTypeDef}
+        hasMediaInput={inputKind !== 'subtitle'}
+        tab={settingsTab}
+        onTabChange={setSettingsTab}
+      />
+      {dubOn && (
+        <Panel className="flex-none">
+          <PanelHeader title={t('wizard.dubConfigTitle')} />
+          <div className="p-3">
+            <DubbingSettings
+              value={pipelineDub}
+              onChange={updateDubbing}
+              engines={engineOptions}
+              subtitleLanguage={
+                translateOn
+                  ? formData?.targetLanguage
+                  : formData?.sourceLanguage
+              }
+              disabled={starting}
+            />
+          </div>
+        </Panel>
+      )}
+      {videoOn && (
+        <Panel className="flex-none">
+          <PanelHeader title={t('wizard.composeConfigTitle')} />
+          <div className="p-3">
+            <ComposeSettings
+              value={composeConfig}
+              onChange={updateCompose}
+              options={composeOptions}
+              dubEnabled={dubOn}
+              translateOn={translateOn}
+              translateContent={formData?.translateContent}
+              disabled={starting}
+            />
+          </div>
+        </Panel>
+      )}
+      {gatesVisible && (
+        <Panel className="flex-none">
+          <PanelHeader title={t('wizard.gatesTitle')} />
+          <div className="p-3">
+            <ReviewSettings
+              value={{
+                subtitle: subtitleGateOn ? 'manual' : 'auto',
+                dubbing: dubbingGateOn ? 'manual' : 'auto',
+              }}
+              onChange={(next) => {
+                setSubtitleGateOn(next.subtitle === 'manual');
+                setDubbingGateOn(next.dubbing === 'manual');
+              }}
+              dubEnabled={dubOn}
+              disabled={starting}
+            />
+          </div>
+        </Panel>
+      )}
+
+      {/* Readiness check + start */}
+      <Panel className="flex-none">
+        <div className="flex flex-wrap items-center gap-3 p-2.5">
+          <div className="min-w-0 flex-1 space-y-1">
+            {blockers.map((blocker) => (
+              <div
+                key={blocker.key}
+                className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs text-warning"
+              >
+                <div className="flex items-center gap-1.5">
+                  <TriangleAlert className="h-3.5 w-3.5 flex-none" />
+                  <span>{blocker.text}</span>
+                </div>
+                {blocker.href && (
+                  <Link
+                    href={blocker.href}
+                    className="inline-flex items-center gap-0.5 font-medium text-primary hover:underline"
+                  >
+                    {t('wizard.goConfigure')}
+                    <ArrowRight className="h-3 w-3" />
+                  </Link>
+                )}
+                {blocker.actions?.map((act, i) => (
+                  <Button
+                    key={i}
+                    type="button"
+                    variant={act.variant || 'outline'}
+                    size="sm"
+                    className="h-6 px-2 text-[11px] font-normal border-warning/40 text-foreground hover:bg-warning/15 hover:text-warning"
+                    onClick={act.onClick}
+                  >
+                    {act.label}
+                  </Button>
+                ))}
+              </div>
+            ))}
+            {!blockers.length && files.length > 0 && (
+              <p className="text-xs text-muted-foreground">
+                {t('wizard.readyHint', {
+                  count:
+                    inputKind === 'paired'
+                      ? (pairing?.pairs.length ?? 0)
+                      : files.length,
+                })}
+              </p>
+            )}
+          </div>
+          {files.length > 0 && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={clearDraft}
+              className="flex-none"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              {t('wizard.clearFiles')}
+            </Button>
+          )}
+          <Button
+            variant="outline"
+            size="lg"
+            className="flex-none"
+            onClick={() => setRecipeDialogOpen(true)}
+          >
+            <BookmarkPlus className="h-4 w-4" />
+            {t('wizard.recipe.save')}
+          </Button>
+          <Button
+            size="lg"
+            className="min-w-[140px] flex-none"
+            disabled={!canStart || starting}
+            onClick={handleStart}
+          >
+            <Play className="h-4 w-4" />
+            {t('wizard.start')}
+          </Button>
+        </div>
+      </Panel>
+
+      {submission.dialog}
+      {/* Save as recipe: naming dialog */}
+      <Dialog open={recipeDialogOpen} onOpenChange={setRecipeDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t('wizard.recipe.dialogTitle')}</DialogTitle>
+            <DialogDescription>
+              {t('wizard.recipe.dialogDesc')}
+            </DialogDescription>
+          </DialogHeader>
+          <Input
+            value={recipeName}
+            onChange={(e) => setRecipeName(e.target.value)}
+            placeholder={t('wizard.recipe.namePlaceholder')}
+            autoFocus
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') void handleSaveRecipe();
+            }}
+          />
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setRecipeDialogOpen(false)}
+            >
+              {t('wizard.recipe.cancel')}
+            </Button>
+            <Button
+              disabled={!recipeName.trim() || savingRecipe}
+              onClick={handleSaveRecipe}
+            >
+              {t('wizard.recipe.confirm')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

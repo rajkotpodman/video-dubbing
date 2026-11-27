@@ -1,0 +1,69 @@
+name: Windows GPU probe
+
+# Real-machine verification for GPU enumeration on Windows.
+#   1. All unit tests pass on real Windows (subprocesses, paths, and platform behavior run with Windows semantics)
+#   2. Real powershell.exe + Get-CimInstance Win32_VideoController succeeds, parses cleanly, and stays within the time budget
+# ci.yml only runs on Ubuntu and cannot cover Windows-only issues ("write EPIPE" popup on startup).
+# Only triggers when relevant files change so other PRs are not slowed down. Uses no secrets and publishes no artifacts.
+on:
+  pull_request:
+    paths:
+      - 'main/helpers/gpuEnumeration.ts'
+      - 'main/helpers/runCommand.ts'
+      - 'main/helpers/singleFlightCache.ts'
+      - 'main/helpers/cudaUtils.ts'
+      - 'main/helpers/pythonRuntime/manager.ts'
+      - 'scripts/gpu/**'
+      - 'scripts/test-python-engine-stdin.ts'
+      - '.github/workflows/windows-gpu.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'main/helpers/gpuEnumeration.ts'
+      - 'main/helpers/runCommand.ts'
+      - 'main/helpers/singleFlightCache.ts'
+      - 'main/helpers/cudaUtils.ts'
+      - 'main/helpers/pythonRuntime/manager.ts'
+      - 'scripts/gpu/**'
+      - 'scripts/test-python-engine-stdin.ts'
+      - '.github/workflows/windows-gpu.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-gpu-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Windows GPU enumeration (real PowerShell)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out Git repository
+        uses: actions/checkout@v4
+
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.14.0
+          cache: yarn
+
+      # These tests do not depend on the Electron binary or native libraries: skip postinstall
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile --ignore-scripts
+
+      - name: Machine info
+        run: |
+          node -e "const os=require('os');const c=os.cpus();console.log(process.platform,process.arch,os.release(),'| CPU:',c[0].model,'x'+c.length,'| memory GB:',(os.totalmem()/2**30).toFixed(1))"
+
+      - name: Unit tests (GPU enumeration and stdin EPIPE hardening)
+        run: yarn test:gpu-enumeration
+
+      - name: GPU enumeration on the real machine
+        run: yarn test:gpu-probe

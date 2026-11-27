@@ -1,0 +1,30 @@
+node_modules
+*.log
+.next
+app
+dist
+.idea
+.DS_Store
+.vscode
+.env
+.env.*
+docs/.docusaurus
+.claude
+.cursor
+.husky
+Project
+sample
+.specs/
+.agents/
+# whisper.cpp native addons are large and platform-specific, so they are fetched on demand (see scripts/fetch-whisper-addon.mjs) instead of being committed.
+extraResources/addons/*.node
+extraResources/py-base/
+extraResources/sherpa/native/
+.superpowers/
+.longgap/
+# TypeScript incremental build cache (build artifact, not committed)
+*.tsbuildinfo
+
+# Local Python speech review test caches
+__pycache__/
+.andromity/

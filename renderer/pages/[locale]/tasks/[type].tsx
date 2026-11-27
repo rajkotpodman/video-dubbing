@@ -1,0 +1,2186 @@
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { useRouter } from 'next/router';
+import { useAssistantSource } from '@/context/AssistantContext';
+import Link from 'next/link';
+import path from 'path';
+import { v4 as uuidv4 } from 'uuid';
+import {
+  ArrowLeft,
+  AudioLines,
+  Check,
+  Diamond,
+  Edit2,
+  Import,
+  LayoutGrid,
+  List,
+  Pencil,
+  Play,
+  RotateCcw,
+  SlidersHorizontal,
+  Trash2,
+} from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
+import { cn, isSubtitleFile } from 'lib/utils';
+import { resolveDefaultTranslateProviderId } from 'lib/providerPanelUtils';
+import { releasePipelineGate } from 'lib/pipelineGate';
+import {
+  TASK_TYPES,
+  getPipelineTitleKey,
+  getTaskTypeBySlug,
+} from 'lib/taskTypes';
+import {
+  getEngineModelGroups,
+  isEngineModelSelected,
+  pickDefaultEngineModel,
+} from 'lib/engineModels';
+import { useTaskSubmission } from 'hooks/useTaskSubmission';
+import {
+  buildTaskSnapshotFromConfig,
+  readTaskDefaults,
+} from 'hooks/useUnifiedTaskConfig';
+import type { TranscriptionEngine } from '../../../../types/engine';
+import useTaskDependencies from 'hooks/useTaskDependencies';
+import useUnifiedTaskConfig from 'hooks/useUnifiedTaskConfig';
+import useIpcCommunication from 'hooks/useIpcCommunication';
+import { useConfirmOrUndo } from 'hooks/useConfirmOrUndo';
+import { useUndoableFileRemoval } from 'hooks/useUndoableFileRemoval';
+import { useHotkeys } from 'hooks/useHotkeys';
+import {
+  useTaskProjectPersistence,
+  taskProjectSaveKey,
+  type TaskProjectSave,
+} from 'hooks/useTaskProjectPersistence';
+import { useNavigationGuard } from '@/context/NavigationGuardContext';
+import TaskControls from '@/components/TaskControls';
+import InlineConfigBar from '@/components/tasks/InlineConfigBar';
+import TaskConfigSections from '@/components/tasks/TaskConfigSections';
+import TaskSettingsSheet from '@/components/tasks/TaskSettingsSheet';
+import type { TaskSettingsTab } from '@/components/tasks/settings/types';
+import TaskLoadStatus from '@/components/tasks/TaskLoadStatus';
+import TaskRowList from '@/components/tasks/TaskRowList';
+import TaskGridList from '@/components/tasks/TaskGridList';
+import CompletionBanner from '@/components/tasks/CompletionBanner';
+import LogPanel from '@/components/tasks/LogPanel';
+import { ProofreadEditor } from '@/components/proofread';
+import { getProofreadUnavailableReason } from '@/components/tasks/stageUtils';
+import {
+  isManuscriptPath,
+  pairMediaWithManuscriptsManual,
+} from '@/lib/filePairing';
+import { getI18nProperties } from '../../../lib/get-static';
+import { IFiles } from '../../../../types';
+import { isPinnedTaskConfigSnapshot } from '../../../../types/taskSnapshot';
+import {
+  assertTaskConfig,
+  newTaskDefaults,
+} from '../../../../types/taskConfig';
+import { validateTaskConfigReady } from 'lib/taskReadiness';
+import { isTaskRouteHydrated, taskRouteKey } from 'lib/taskRoute';
+import { getProofreadSourcePath } from '../../../../types/subtitleOutput';
+import { correctedSourceSrtSaveOption } from '../../../../types/sourceSrtSave';
+import { useTranslation } from 'next-i18next';
+import { toast } from 'sonner';
+import { useTaskRuns } from 'hooks/useTaskRuns';
+import { editableRunState, taskDraftInput } from 'lib/taskRunDraft';
+import isEqual from 'lodash/isEqual';
+import { isRunLocked } from '../../../../types/taskRun';
+
+export default function TaskPage() {
+  const router = useRouter();
+  const slug = typeof router.query.type === 'string' ? router.query.type : '';
+  const locale =
+    typeof router.query.locale === 'string' ? router.query.locale : 'zh';
+  const typeDef = getTaskTypeBySlug(slug);
+
+  const { t } = useTranslation('tasks');
+  const { t: tHome } = useTranslation('home');
+  const confirmOrUndo = useConfirmOrUndo();
+  const [files, setFiles] = useState([]);
+  const taskListViewportRef = useRef<HTMLDivElement>(null);
+  const [projectId, setProjectId] = useState<string | null>(null);
+  const { currentRun } = useTaskRuns(projectId);
+  const [editableRunId, setEditableRunId] = useState<string | null>(null);
+  const [expectedRunId, setExpectedRunId] = useState<string | null>(null);
+  const [draftLoadError, setDraftLoadError] = useState<string | null>(null);
+  const [draftRevision, setDraftRevision] = useState(0);
+  const [projectName, setProjectName] = useState<string | null>(null);
+  const [editingName, setEditingName] = useState(false);
+  const [nameDraft, setNameDraft] = useState('');
+  const [taskStatus, setTaskStatus] = useState('idle');
+  const processingLocked =
+    isRunLocked(currentRun) ||
+    [
+      'preparing',
+      'queued',
+      'running',
+      'pausing',
+      'paused',
+      'cancelling',
+      'review',
+      'waiting_review',
+    ].includes(taskStatus);
+  const configLocked =
+    processingLocked ||
+    Boolean(expectedRunId && !currentRun) ||
+    Boolean(currentRun && editableRunId !== currentRun.runId);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  /** Active tab for More Settings: reopening returns to the last viewed tab; the "Expert settings" popover action jumps directly to the expert tab */
+  const [settingsTab, setSettingsTab] = useState<TaskSettingsTab>('common');
+  const openSettings = (tab?: TaskSettingsTab) => {
+    if (tab) setSettingsTab(tab);
+    setSettingsOpen(true);
+  };
+  const [refinePopoverOpen, setRefinePopoverOpen] = useState(false);
+  const [summaryPopoverOpen, setSummaryPopoverOpen] = useState(false);
+  const [bannerDismissed, setBannerDismissed] = useState(false);
+  /** Pinned task configuration snapshot (extra stages / reference manuscript): stage track and banner render from this snapshot */
+  const [configSnapshot, setConfigSnapshot] = useState<any>(null);
+  const [proofreadFile, setProofreadFile] = useState<IFiles | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
+  const dependencies = useTaskDependencies();
+  const { systemInfo, providers, asrProviders, settings } = dependencies;
+  const systemInfoLoaded = dependencies.loaded;
+  const providersLoaded = dependencies.loaded;
+  const useLocalWhisper = settings.useLocalWhisper || false;
+  const lastUsedTranscription = settings.lastUsedTranscription || null;
+  const {
+    form,
+    formData,
+    loaded: configLoaded,
+    hydrateSnapshot,
+    correctValue,
+    flushDefaults,
+  } = useUnifiedTaskConfig({
+    autoLoad: false,
+    // Parameters changed on the task page are saved as defaults for new tasks in real time; pinned snapshot pages are read-only and do not update defaults.
+    syncDefaults: !configLocked && !draftLoadError,
+  });
+  /** Effective configuration for the list and banner: uses the snapshot for pinned tasks, otherwise uses the current form. */
+  const listFormData = configSnapshot ?? formData;
+  const resultTypeDef =
+    TASK_TYPES.find((def) => def.taskType === configSnapshot?.taskType) ||
+    typeDef;
+  const runConfigChanged = Boolean(
+    currentRun &&
+      !isEqual(
+        buildTaskSnapshotFromConfig(formData),
+        buildTaskSnapshotFromConfig(currentRun.config),
+      ),
+  );
+  const runInputsChanged = Boolean(
+    currentRun &&
+      !isEqual(
+        files.map((file) => taskDraftInput(file, currentRun)),
+        currentRun.files.map((file) => taskDraftInput(file.input)),
+      ),
+  );
+  /** Reference to files from loading (rather than user edits or task events) to avoid writing them back to storage */
+  const loadedFilesRef = useRef<any[] | null>(null);
+  const projectIdRef = useRef<string | null>(null);
+  const [manuscriptPool, setManuscriptPool] = useState<IFiles[]>([]);
+  const queryProject =
+    typeof router.query.project === 'string' ? router.query.project : '';
+  const routeKey = taskRouteKey(slug, queryProject);
+  const [hydratedRoute, setHydratedRoute] = useState<string | null>(null);
+  const [projectLoadError, setProjectLoadError] = useState<string | null>(null);
+  const taskErrors = [
+    projectLoadError,
+    ...files.flatMap((file) => [
+      file.exportSubtitleError
+        ? `${file.fileName}: ${file.exportSubtitleError}`
+        : undefined,
+      file.refineSubtitleError
+        ? `${file.fileName}: ${file.refineSubtitleError}`
+        : undefined,
+      file.speakerDiarizationError
+        ? `${file.fileName}: ${file.speakerDiarizationError}`
+        : undefined,
+      file.dubbingError ? `${file.fileName}: ${file.dubbingError}` : undefined,
+      ...(file.translationFailures || []).map((tf) =>
+        tf.error ? `${file.fileName}: ${tf.error}` : undefined,
+      ),
+    ]),
+  ].filter((entry): entry is string => Boolean(entry));
+  useAssistantSource(
+    {
+      priority: 10,
+      snapshot: () => ({
+        projectId: projectId || undefined,
+        files: files.map((file) => file.filePath).filter(Boolean),
+        task: {
+          name: projectName,
+          status: taskStatus,
+          config: listFormData,
+          ...(taskErrors.length ? { errors: taskErrors.slice(0, 5) } : {}),
+        },
+        ...(taskErrors.length ? { recentErrors: taskErrors.slice(0, 5) } : {}),
+      }),
+    },
+    [
+      projectId,
+      projectName,
+      files,
+      taskStatus,
+      listFormData,
+      taskErrors.join('|'),
+    ],
+  );
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const loadedSlugRef = useRef('');
+  const baselineRef = useRef('');
+  const editedProjectsRef = useRef(new Set<string>());
+  // After the first auto-save, the page appends ?project= to the URL: the project is already loaded, so do not return to the full-page loading state,
+  // otherwise the config bar will unmount and remount, and open popovers (glossary, etc.) will close (see lib/taskRoute).
+  const projectReady = Boolean(
+    projectId &&
+      isTaskRouteHydrated({ hydratedRoute, slug, queryProject, projectId }) &&
+      configLoaded,
+  );
+  const runLocked = isRunLocked(currentRun);
+  useEffect(() => {
+    if (!currentRun || !projectReady) return;
+    let disposed = false;
+    setConfigSnapshot(currentRun.config);
+    setTaskStatus(currentRun.status);
+    setDraftLoadError(null);
+    if (runLocked) {
+      setEditableRunId(null);
+      hydrateSnapshot(currentRun.config);
+      setSettingsOpen(false);
+      setRefinePopoverOpen(false);
+      setSummaryPopoverOpen(false);
+    } else {
+      void window.ipc
+        .invoke('taskRuns:getDraft', currentRun.projectId)
+        .then((draft) => {
+          if (disposed) return;
+          const next = editableRunState(currentRun, draft);
+          setDraftRevision(next.draftRevision);
+          hydrateSnapshot(next.config);
+          setFiles(next.files);
+          setEditableRunId(currentRun.runId);
+        })
+        .catch((error) => {
+          if (!disposed) setDraftLoadError(String(error));
+        });
+    }
+    return () => {
+      disposed = true;
+    };
+  }, [currentRun?.runId, runLocked, projectReady, loadAttempt, slug]);
+
+  const projectPayload: TaskProjectSave | null =
+    projectReady && typeDef && !configLocked && !draftLoadError
+      ? {
+          id: projectId!,
+          ...(currentRun ? { runId: currentRun.runId, draftRevision } : {}),
+          taskType: typeDef.taskType,
+          files: currentRun
+            ? files.map((file) => taskDraftInput(file, currentRun))
+            : files,
+          taskDraft: {
+            config: buildTaskSnapshotFromConfig(formData, {
+              taskType: typeDef.taskType,
+            }),
+            manuscripts: manuscriptPool,
+          },
+          preserveTaskProgress: true,
+        }
+      : null;
+  if (
+    projectPayload &&
+    taskProjectSaveKey(projectPayload) !== baselineRef.current
+  )
+    editedProjectsRef.current.add(projectPayload.id);
+  const persistence = useTaskProjectPersistence(
+    projectPayload && editedProjectsRef.current.has(projectPayload.id)
+      ? projectPayload
+      : null,
+    (saved) => {
+      if (saved.name) setProjectName(saved.name);
+    },
+  );
+  useNavigationGuard('task-project-save', {
+    isDirty: persistence.isDirty,
+    getIsDirty: persistence.getIsDirty,
+    onSave: persistence.save,
+    onDiscard: persistence.discard,
+  });
+  useEffect(() => {
+    if (
+      !projectReady ||
+      !projectName ||
+      persistence.isDirty ||
+      router.query.project === projectId
+    )
+      return;
+    void router
+      .replace(
+        {
+          pathname: router.pathname,
+          query: { ...router.query, project: projectId },
+        },
+        undefined,
+        { shallow: true },
+      )
+      .catch(() => {});
+  }, [
+    projectReady,
+    projectName,
+    persistence.isDirty,
+    router.query.project,
+    projectId,
+  ]);
+
+  const handleIncomingMediaAndManuscripts = useCallback(
+    (incomingMedia: IFiles[], incomingManuscripts: IFiles[]) => {
+      const seen = new Set(files.map((f) => f.filePath));
+      const freshMedia: IFiles[] = [];
+      let skipped = 0;
+      for (const file of incomingMedia) {
+        if (file?.filePath && seen.has(file.filePath)) {
+          skipped++;
+          continue;
+        }
+        if (file?.filePath) seen.add(file.filePath);
+        freshMedia.push(file);
+      }
+      if (skipped > 0) {
+        toast.info(t('skippedDuplicates', { count: skipped }));
+      }
+
+      // Maintain manuscript pool: merge existing manuscriptPool with incomingManuscripts
+      const poolMap = new Map<string, IFiles>();
+      for (const s of manuscriptPool) {
+        if (s?.filePath) poolMap.set(s.filePath, s);
+      }
+      for (const s of incomingManuscripts || []) {
+        if (s?.filePath) poolMap.set(s.filePath, s);
+      }
+      const currentPool = Array.from(poolMap.values());
+      if (currentPool.length !== manuscriptPool.length) {
+        setManuscriptPool(currentPool);
+      }
+
+      const allMedia = [...files, ...freshMedia];
+
+      // If there are currently no media files (only manuscripts imported)
+      if (allMedia.length === 0) {
+        if (incomingManuscripts && incomingManuscripts.length > 0) {
+          if (incomingManuscripts.length === 1) {
+            toast.info(
+              t('manuscript.poolSingleAddedToast', {
+                defaultValue: t('manuscript.poolAddedToast', {
+                  count: 1,
+                  name: incomingManuscripts[0].fileName,
+                }),
+                name: incomingManuscripts[0].fileName,
+              }),
+            );
+          } else {
+            toast.info(
+              t('manuscript.poolAddedToast', {
+                count: incomingManuscripts.length,
+              }),
+            );
+          }
+        }
+        return;
+      }
+
+      // If the manuscript pool is empty and no new manuscripts were passed in, add media directly
+      if (currentPool.length === 0) {
+        if (freshMedia.length > 0) {
+          setFiles((prev) => [...prev, ...freshMedia]);
+        }
+        return;
+      }
+
+      // Both media and candidate manuscripts exist; perform pairing
+      const manualPairs = new Map<string, string>();
+      for (const m of allMedia) {
+        if (m.manuscriptPath) {
+          manualPairs.set(m.filePath, m.manuscriptPath);
+        }
+      }
+
+      const pairing = pairMediaWithManuscriptsManual(
+        allMedia,
+        currentPool,
+        manualPairs,
+      );
+
+      const newlyMatched = pairing.pairs.filter(
+        (p) => p.media.manuscriptPath !== p.manuscript.filePath,
+      );
+
+      const matchedByMediaPath = new Map(
+        pairing.pairs.map((p) => [p.media.filePath, p.manuscript]),
+      );
+
+      setFiles((prev) => {
+        const combined = [...prev, ...freshMedia];
+        return combined.map((file) => {
+          const matched = matchedByMediaPath.get(file.filePath);
+          if (matched && file.manuscriptPath !== matched.filePath) {
+            return {
+              ...file,
+              manuscriptPath: matched.filePath,
+              manuscriptName: matched.fileName,
+            };
+          }
+          return file;
+        });
+      });
+
+      if (newlyMatched.length === 1) {
+        toast.success(
+          t('manuscript.singleMatchedToast', {
+            scriptName: newlyMatched[0].manuscript.fileName,
+            videoName: newlyMatched[0].media.fileName,
+          }),
+        );
+      } else if (newlyMatched.length > 1) {
+        toast.success(
+          t('manuscript.autoMatchedToast', {
+            count: newlyMatched.length,
+          }),
+        );
+      }
+
+      // Only for this newly added incomingManuscripts The ones that are not successfully matched are given in toast Tips
+      if (incomingManuscripts && incomingManuscripts.length > 0) {
+        const allMatchedPaths = new Set(
+          pairing.pairs.map((p) => p.manuscript.filePath),
+        );
+        const unmatchedFresh = incomingManuscripts.filter(
+          (s) => !allMatchedPaths.has(s.filePath),
+        );
+        for (const s of unmatchedFresh) {
+          toast.info(t('manuscript.unmatchedToast', { name: s.fileName }));
+        }
+      }
+    },
+    [files, manuscriptPool, t],
+  );
+
+  // Unified import entry point: supports file selection dialog (file-selected) and external events
+  const appendFiles = useCallback(
+    (incoming: IFiles[]) => {
+      if (configLocked) return;
+      if (!incoming?.length) return;
+
+      // If the current task requires model-based media transcription, separate media and manuscripts and pair them by matching name
+      if (typeDef?.needsModel) {
+        const incomingManuscripts = incoming.filter((f) =>
+          isManuscriptPath(f.filePath),
+        );
+        const incomingMedia = incoming.filter(
+          (f) => !isManuscriptPath(f.filePath),
+        );
+        handleIncomingMediaAndManuscripts(incomingMedia, incomingManuscripts);
+        return;
+      }
+
+      const seen = new Set(files.map((f) => f.filePath));
+      const fresh: IFiles[] = [];
+      let skipped = 0;
+      for (const file of incoming) {
+        if (file?.filePath && seen.has(file.filePath)) {
+          skipped++;
+          continue;
+        }
+        if (file?.filePath) seen.add(file.filePath);
+        fresh.push(file);
+      }
+      if (fresh.length) setFiles((prev) => [...prev, ...fresh]);
+      if (skipped > 0) {
+        toast.info(t('skippedDuplicates', { count: skipped }));
+      }
+    },
+    [
+      files,
+      typeDef?.needsModel,
+      handleIncomingMediaAndManuscripts,
+      t,
+      configLocked,
+    ],
+  );
+
+  const { hydrateFiles } = useIpcCommunication(
+    setFiles,
+    appendFiles,
+    typeof router.query.project === 'string' ? router.query.project : projectId,
+    currentRun && !configLocked ? currentRun.runId : undefined,
+  );
+
+  useEffect(() => {
+    if (settings.taskViewMode === 'grid' || settings.taskViewMode === 'list')
+      setViewMode(settings.taskViewMode);
+  }, [settings.taskViewMode]);
+
+  // Obtain and monitor task status by project
+  useEffect(() => {
+    if (!projectId) return;
+    let disposed = false;
+    (async () => {
+      const status = await window?.ipc?.invoke('getTaskStatus', projectId);
+      if (!disposed && status) setTaskStatus(status);
+    })();
+    const unsubComplete = window?.ipc?.on(
+      'taskComplete',
+      (payload: { projectId?: string; status?: string } | string) => {
+        const status = typeof payload === 'string' ? payload : payload?.status;
+        const pid =
+          typeof payload === 'string' ? undefined : payload?.projectId;
+        if (pid && pid !== projectId) return;
+        if (status) setTaskStatus(status);
+      },
+    );
+    return () => {
+      disposed = true;
+      unsubComplete?.();
+    };
+  }, [projectId]);
+
+  // Resolve task project: restore existing project when ?project= is present, otherwise start a new project
+  useEffect(() => {
+    if (!router.isReady || !typeDef) return;
+    const q =
+      typeof router.query.project === 'string' ? router.query.project : '';
+    if (q && q === projectIdRef.current && slug === loadedSlugRef.current) {
+      setHydratedRoute(routeKey);
+      return;
+    }
+
+    let cancelled = false;
+    setProjectLoadError(null);
+    (async () => {
+      let nextFiles: any[] = [];
+      let name: string | null = null;
+      let snapshot: any = null;
+      let rawSnap: any = null;
+      let nextExpectedRunId: string | null = null;
+      let savedManuscripts: IFiles[] | undefined;
+      const id = q || uuidv4();
+      if (!q) {
+        setExpectedRunId(null);
+        setEditableRunId(null);
+        setTaskStatus('idle');
+      }
+      if (q) {
+        const project = await window?.ipc?.invoke('getTaskProject', q);
+        if (project) {
+          nextFiles = project.files || [];
+          name = project.name || null;
+        }
+        // Extra stages, reference manuscripts, and speaker diarization are task-level inputs: pin snapshot after creation.
+        const workItem = await window?.ipc?.invoke('getWorkItem', q);
+        if (!workItem) throw new Error('TASK_PROJECT_NOT_FOUND');
+        nextExpectedRunId = workItem.currentRunId || null;
+        rawSnap = workItem.configSnapshot;
+        if (
+          workItem.currentRunId &&
+          ['succeeded', 'failed', 'cancelled', 'interrupted'].includes(
+            workItem.runStatus,
+          )
+        ) {
+          const draft = await window.ipc.invoke('taskRuns:getDraft', q);
+          if (cancelled) return;
+          const draftType =
+            draft?.basedOnRunId === workItem.currentRunId &&
+            TASK_TYPES.find((def) => def.taskType === draft.config.taskType);
+          if (draftType && draftType.slug !== slug) {
+            await router.replace(
+              `/${locale}/tasks/${draftType.slug}?project=${encodeURIComponent(q)}`,
+            );
+            return;
+          }
+        }
+        if (workItem.currentRunId || isPinnedTaskConfigSnapshot(rawSnap))
+          snapshot = rawSnap;
+        if (!snapshot && workItem.taskDraft) {
+          rawSnap = workItem.taskDraft.config;
+          savedManuscripts = workItem.taskDraft.manuscripts;
+        }
+      }
+      if (!rawSnap) {
+        // When creating a new task right after changing parameters in the previous task: flush any debounced default changes first, then read again.
+        await flushDefaults();
+        rawSnap = newTaskDefaults(await readTaskDefaults(), typeDef.taskType);
+      }
+      assertTaskConfig(rawSnap);
+      if (cancelled) return;
+      setExpectedRunId(nextExpectedRunId);
+      projectIdRef.current = id;
+      loadedSlugRef.current = slug;
+      // Merge transient task events during the loading window via hydrateFiles (when navigating from wizard right after start,
+      // sub-second stage events may arrive before files finish loading), and mark the written array as "from loading".
+      loadedFilesRef.current = hydrateFiles(nextFiles);
+      const pool: IFiles[] = savedManuscripts || [];
+      if (!savedManuscripts && nextFiles && nextFiles.length > 0) {
+        const seen = new Set<string>();
+        for (const f of nextFiles) {
+          if (
+            f.manuscriptPath &&
+            f.manuscriptPath !== '__none__' &&
+            !seen.has(f.manuscriptPath)
+          ) {
+            seen.add(f.manuscriptPath);
+            pool.push({
+              uuid: uuidv4(),
+              filePath: f.manuscriptPath,
+              fileName:
+                f.manuscriptName ||
+                f.manuscriptPath
+                  .split(/[\\/]/)
+                  .pop()
+                  ?.replace(/\.[^.]+$/, '') ||
+                '',
+              originPath: f.manuscriptPath,
+              ext: f.manuscriptPath.split('.').pop() || '',
+            } as unknown as IFiles);
+          }
+        }
+      }
+      setManuscriptPool(pool);
+      setProjectName(name);
+      setEditingName(false);
+      setProjectId(id);
+      const hydratedConfig = buildTaskSnapshotFromConfig(rawSnap, {
+        taskType: typeDef.taskType,
+      });
+      hydrateSnapshot(hydratedConfig);
+      setConfigSnapshot(snapshot);
+      baselineRef.current = taskProjectSaveKey({
+        id,
+        taskType: typeDef.taskType,
+        files: loadedFilesRef.current,
+        ...(snapshot
+          ? {}
+          : { taskDraft: { config: hydratedConfig, manuscripts: pool } }),
+        preserveTaskProgress: true,
+      });
+      setHydratedRoute(routeKey);
+      setBannerDismissed(false);
+    })().catch((error) => {
+      if (!cancelled) setProjectLoadError(String(error));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    router.isReady,
+    router.query.project,
+    slug,
+    typeDef,
+    hydrateFiles,
+    loadAttempt,
+  ]);
+
+  // ?autostart=1 One-time consumption state and from URL peel off:avoid refresh/Fallback retriggers automatic start
+  const [autoStartPending, setAutoStartPending] = useState(false);
+  useEffect(() => {
+    if (!router.isReady) return;
+    if (router.query.autostart === '1') {
+      setAutoStartPending(true);
+      const { autostart: _autostart, ...rest } = router.query;
+      router.replace({ pathname: router.pathname, query: rest }, undefined, {
+        shallow: true,
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [router.isReady, router.query.autostart]);
+
+  // Entering a task page selects the task type: form taskType follows the page (specific to a single task,
+  // not saved as the default for new tasks; the new task type is determined by the page entered).
+  useEffect(() => {
+    if (!typeDef || !projectReady || configSnapshot) return;
+    if (
+      formData &&
+      Object.keys(formData).length > 0 &&
+      formData.taskType !== typeDef.taskType
+    ) {
+      form.setValue('taskType', typeDef.taskType);
+    }
+  }, [typeDef, formData, form, projectReady, configSnapshot]);
+
+  // Record the last visited standard subtitle mode so the left sidebar navigation links intelligently
+  useEffect(() => {
+    if (
+      slug &&
+      ['generate-translate', 'generate', 'translate'].includes(slug) &&
+      !configSnapshot
+    ) {
+      try {
+        localStorage.setItem('lastSubtitleTaskType', slug);
+        window.dispatchEvent(
+          new CustomEvent('last-subtitle-task-type-changed', {
+            detail: slug,
+          }),
+        );
+      } catch {
+        /* ignore */
+      }
+    }
+  }, [slug, configSnapshot]);
+
+  // Task types with translation do not support "no translation": clean up legacy '-1' or deleted provider IDs
+  useEffect(() => {
+    if (
+      !projectReady ||
+      configSnapshot ||
+      !typeDef?.hasTranslate ||
+      !providers.length
+    )
+      return;
+    if (!formData || Object.keys(formData).length === 0) return; // Configuration has not been loaded
+    const current = formData?.translateProvider;
+    const valid = providers.some((p: any) => p.id === current);
+    if (current && current !== '-1' && valid) return;
+    const defaultId = resolveDefaultTranslateProviderId(
+      providers as any[],
+      current,
+    );
+    // Auto-correction is not a user choice: update the form only without saving it as the default for new tasks.
+    correctValue('translateProvider', defaultId);
+  }, [
+    typeDef,
+    providers,
+    formData?.translateProvider,
+    correctValue,
+    projectReady,
+    configSnapshot,
+  ]);
+
+  // Default (engine, model): use "last used" (defaulting to builtin + first available model for that engine) and verify current
+  // (engine, model) is still in the grouped options; if mismatched or unselected, backfill defaults to avoid starting with an empty model or disabled engine.
+  // Re-runs when systemInfo / useLocalWhisper / lastUsed changes to fix stale selections.
+  useEffect(() => {
+    if (!projectReady || configSnapshot || !typeDef?.needsModel) return;
+    // Do not auto-correct before grouped data sources (local model list / cloud providers / lastUsed) finish loading: running too early would
+    // misclassify still-valid choices (e.g. cloud providers) as mismatched, backfilling local defaults and overwriting the user's last selection.
+    if (!systemInfoLoaded || !providersLoaded) return;
+    if (!formData || Object.keys(formData).length === 0) return; // Configuration has not been loaded
+    const groups = getEngineModelGroups(systemInfo, {
+      includeLocalCli: useLocalWhisper,
+      asrProviders,
+    });
+    if (!groups.length) return; // No options: keep empty; InlineConfigBar shows "Download model"
+
+    const currentValid = groups.some((g) =>
+      isEngineModelSelected(g, {
+        engine: formData.transcriptionEngine as TranscriptionEngine | undefined,
+        model: formData.model,
+        asrProviderId: formData.asrProviderId,
+      }),
+    );
+    if (currentValid) return;
+
+    const next = pickDefaultEngineModel(
+      groups,
+      formData.transcriptionEngine === 'parakeet'
+        ? { engine: 'parakeet', model: formData.model }
+        : (lastUsedTranscription ?? undefined),
+    );
+    if (next) {
+      // Auto-backfill is not a user choice: update the form only without saving it as the default for new tasks.
+      correctValue('transcriptionEngine', next.engine);
+      correctValue('model', next.model);
+      correctValue('asrProviderId', next.asrProviderId ?? '');
+    }
+  }, [
+    typeDef,
+    systemInfo,
+    systemInfoLoaded,
+    providersLoaded,
+    useLocalWhisper,
+    asrProviders,
+    lastUsedTranscription,
+    formData?.transcriptionEngine,
+    formData?.model,
+    formData?.asrProviderId,
+    correctValue,
+    projectReady,
+    configSnapshot,
+  ]);
+
+  // In "Generate subtitles only" tasks, the source subtitle is the final deliverable and cannot use noSave (otherwise it would output `<video>_temp.srt`).
+  // Fix legacy/default noSave or empty values so the dropdown never looks blank. Rules are shared across the task page, settings sheet, and main pipeline.
+  useEffect(() => {
+    if (!projectReady || configSnapshot) return;
+    if (!formData || Object.keys(formData).length === 0) return;
+    const corrected = correctedSourceSrtSaveOption(
+      typeDef?.taskType,
+      formData.sourceSrtSaveOption,
+    );
+    if (corrected) {
+      // Correction applies to this page only: do not save 'fileName' as the default for translation tasks.
+      correctValue('sourceSrtSaveOption', corrected);
+    }
+  }, [
+    typeDef,
+    formData?.sourceSrtSaveOption,
+    correctValue,
+    projectReady,
+    configSnapshot,
+  ]);
+
+  // Restore completion banner when new round of mission starts
+  useEffect(() => {
+    if (taskStatus === 'running') setBannerDismissed(false);
+  }, [taskStatus]);
+
+  const handleStatusChange = useCallback((status: string) => {
+    setTaskStatus(status);
+  }, []);
+
+  const handleTaskDispatched = useCallback((effectiveFormData: any) => {
+    setConfigSnapshot({ ...effectiveFormData });
+  }, []);
+
+  const handleViewModeChange = useCallback((mode: 'list' | 'grid') => {
+    setViewMode(mode);
+    window?.ipc?.invoke('setSettings', { taskViewMode: mode });
+  }, []);
+
+  const retrySubmission = useTaskSubmission();
+  const handleRetryFiles = useCallback(
+    async (retryFiles: any[]) => {
+      if (retrySubmission.starting || configLocked || draftLoadError) return;
+      try {
+        if (
+          currentRun &&
+          !runConfigChanged &&
+          !runInputsChanged &&
+          ['failed', 'interrupted'].includes(currentRun.status)
+        ) {
+          await window.ipc.invoke('taskRuns:command', {
+            projectId,
+            expectedRunId: currentRun.runId,
+            requestId: uuidv4(),
+            command: 'retry',
+          });
+          return;
+        }
+        if (
+          typeDef?.accepts === 'subtitle' &&
+          retryFiles.some(
+            (file) => !isSubtitleFile(file?.filePath?.toLowerCase()),
+          )
+        ) {
+          toast.error(t('subtitleFilesRequired'));
+          return;
+        }
+        const snapshot = buildTaskSnapshotFromConfig(
+          currentRun ? formData : listFormData,
+        );
+        // A retry reproduces the configuration the task already ran with, so it never
+        // asks again whether to use the embedded subtitles.
+        const outcome = await retrySubmission.submit(
+          {
+            projectId,
+            files: currentRun ? files : retryFiles,
+            resumeLegacy: !currentRun,
+            typeDef,
+            formData: { ...snapshot, taskType: typeDef.taskType },
+          },
+          { promptEmbeddedSubtitles: false },
+        );
+        if (outcome.status === 'invalid') {
+          toast.error(t(`readiness.${outcome.readiness.errors[0]}`));
+          return;
+        }
+        if (outcome.status !== 'accepted') return;
+        const status = await window.ipc.invoke('getTaskStatus', projectId);
+        setTaskStatus(status || 'idle');
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : String(error));
+      }
+    },
+    [
+      listFormData,
+      formData,
+      runConfigChanged,
+      runInputsChanged,
+      projectId,
+      typeDef,
+      retrySubmission,
+      configLocked,
+      draftLoadError,
+      t,
+      currentRun,
+      files,
+    ],
+  );
+
+  const handleRetry = useCallback(
+    (file: any) => handleRetryFiles([file]),
+    [handleRetryFiles],
+  );
+
+  // -- Manual checkpoints: counts, release, dubbing inspection -------------------------------------
+  const reviewCounts = useMemo(() => {
+    let subtitle = 0;
+    let dubbing = 0;
+    for (const file of files as any[]) {
+      if (file?.subtitleGate === 'review') subtitle += 1;
+      if (file?.dubbingGate === 'review') dubbing += 1;
+    }
+    return { subtitle, dubbing };
+  }, [files]);
+
+  /** Target gate for the release-all confirmation dialog (null = closed) */
+  const [releaseAllGate, setReleaseAllGate] = useState<
+    'subtitle' | 'dubbing' | null
+  >(null);
+  const gateReleaseToken = useRef<object>();
+  const [gateReleaseError, setGateReleaseError] = useState<string | null>(null);
+  const [gateReleasing, setGateReleasing] = useState(false);
+  const beforeReviewRelease = useRef<(() => Promise<boolean>) | null>(null);
+  const [reviewSaving, setReviewSaving] = useState(false);
+  const reviewSavingRef = useRef(false);
+  const lastGateRelease = useRef<{
+    gate: 'subtitle' | 'dubbing';
+    fileUuids?: string[];
+  }>();
+  useEffect(() => {
+    gateReleaseToken.current = undefined;
+    setGateReleaseError(null);
+    setGateReleasing(false);
+    lastGateRelease.current = undefined;
+    return () => {
+      gateReleaseToken.current = undefined;
+    };
+  }, [projectId]);
+
+  const handleReleaseGate = useCallback(
+    async (gate: 'subtitle' | 'dubbing', fileUuids?: string[]) => {
+      if (!projectId || gateReleaseToken.current) return false;
+      const token = {};
+      gateReleaseToken.current = token;
+      lastGateRelease.current = { gate, fileUuids };
+      setGateReleasing(true);
+      setGateReleaseError(null);
+      try {
+        if (
+          gate === 'subtitle' &&
+          proofreadFile &&
+          (!fileUuids || fileUuids.includes(proofreadFile.uuid))
+        ) {
+          if (!(await beforeReviewRelease.current?.())) return false;
+        }
+        await releasePipelineGate(
+          {
+            projectId,
+            gate,
+            fileUuids,
+          },
+          () => gateReleaseToken.current === token,
+          setGateReleaseError,
+          (ids) => {
+            lastGateRelease.current = { gate, fileUuids: ids };
+          },
+        );
+        setGateReleaseError(null);
+        void window.ipc
+          .invoke('getTaskStatus', projectId)
+          .then((status) => {
+            if (projectIdRef.current === projectId)
+              setTaskStatus(status || 'idle');
+          })
+          .catch(() => {});
+        return true;
+      } catch (error) {
+        if (gateReleaseToken.current === token)
+          setGateReleaseError(
+            error instanceof Error ? error.message : String(error),
+          );
+        return false;
+      } finally {
+        if (gateReleaseToken.current === token) {
+          gateReleaseToken.current = undefined;
+          setGateReleasing(false);
+        }
+      }
+    },
+    [projectId, proofreadFile],
+  );
+
+  const gateReleaseBanner = gateReleaseError && (
+    <div
+      role="alert"
+      className="flex shrink-0 items-start gap-2 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+    >
+      <div className="min-w-0 flex-1">
+        {t(
+          gateReleasing
+            ? 'common:gateRelease.pending'
+            : 'common:gateRelease.failed',
+        )}
+        <details className="mt-1">
+          <summary>{t('common:gateRelease.details')}</summary>
+          <p className="break-words">{gateReleaseError}</p>
+        </details>
+      </div>
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={gateReleasing}
+        onClick={() => {
+          const last = lastGateRelease.current;
+          if (last) void handleReleaseGate(last.gate, last.fileUuids);
+        }}
+      >
+        <RotateCcw className="mr-1 h-3 w-3" />
+        {t('common:gateRelease.retry')}
+      </Button>
+    </div>
+  );
+
+  const handleInspectDubbing = useCallback(
+    (file: any) => {
+      if (!projectId) return;
+      const params = new URLSearchParams();
+      if (file?.dubbingSessionId) params.set('session', file.dubbingSessionId);
+      params.set('gateProject', projectId);
+      params.set('gateFile', file?.uuid || '');
+      router.push(`/${locale}/dubbing?${params.toString()}`);
+    },
+    [projectId, router, locale],
+  );
+
+  /** Queue of items paused at the subtitle review gate (used by inspector overlay "Release and next") */
+  const subtitleReviewQueue = useMemo(
+    () => (files as any[]).filter((f) => f?.subtitleGate === 'review'),
+    [files],
+  );
+
+  const handleReleaseAndNext = useCallback(async () => {
+    if (!proofreadFile || reviewSavingRef.current) return;
+    reviewSavingRef.current = true;
+    setReviewSaving(true);
+    try {
+      if (!(await handleReleaseGate('subtitle', [proofreadFile.uuid]))) return;
+      const next = subtitleReviewQueue.find(
+        (f) => f.uuid !== proofreadFile.uuid,
+      );
+      setProofreadFile(next ?? null);
+    } finally {
+      reviewSavingRef.current = false;
+      setReviewSaving(false);
+    }
+  }, [proofreadFile, subtitleReviewQueue, handleReleaseGate]);
+
+  const handleRetryFailed = handleRetryFiles;
+
+  const handleImport = useCallback(() => {
+    if (configLocked) return;
+    const fileType =
+      typeDef?.accepts === 'subtitle'
+        ? 'srt'
+        : typeDef?.needsModel
+          ? 'media-and-manuscript'
+          : 'media';
+    window?.ipc?.send('openDialog', { dialogType: 'openDialog', fileType });
+  }, [typeDef, configLocked]);
+
+  // Cmd/Ctrl+O to import files (scoped to task page)
+  useHotkeys([
+    { combo: 'mod+o', allowInInput: true, handler: () => handleImport() },
+  ]);
+
+  // Disable destructive list actions (delete row / clear list) while task is running or cancelling so the main process does not keep processing removed files
+  const queueBusy =
+    configLocked ||
+    taskStatus === 'running' ||
+    taskStatus === 'paused' ||
+    taskStatus === 'cancelling';
+
+  const handleClearList = () => {
+    if (!files.length || queueBusy) return;
+    const prevFiles = files;
+    const prevPool = manuscriptPool;
+    setFiles([]);
+    setManuscriptPool([]);
+    setBannerDismissed(false);
+    confirmOrUndo(t('listCleared'), () => {
+      setFiles(prevFiles);
+      setManuscriptPool(prevPool);
+    });
+  };
+
+  // Remove a single file: takes effect immediately and can be undone within 5 seconds to restore its original position (same interaction as "Clear list")
+  const announceFileRemoved = useCallback(
+    (file: { fileName?: string; fileExtension?: string }, undo: () => void) =>
+      confirmOrUndo(
+        t('rowRemoved', {
+          name: `${file.fileName ?? ''}${file.fileExtension ?? ''}`,
+        }),
+        undo,
+      ),
+    [confirmOrUndo, t],
+  );
+  const handleRemoveFile = useUndoableFileRemoval({
+    files,
+    setFiles,
+    locked: queueBusy,
+    projectIdRef,
+    onRemoved: announceFileRemoved,
+  });
+
+  const handleProofread = useCallback(
+    (file: IFiles) => {
+      if (!resultTypeDef) return;
+      const unavailableReason = getProofreadUnavailableReason(
+        file,
+        resultTypeDef,
+      );
+      if (unavailableReason === 'txt') {
+        toast.info(t('row.proofreadTxtUnsupported'));
+        return;
+      }
+      setProofreadFile(file);
+    },
+    [t, resultTypeDef],
+  );
+
+  const startRename = () => {
+    setNameDraft(projectName || '');
+    setEditingName(true);
+  };
+
+  const commitRename = async () => {
+    setEditingName(false);
+    const name = nameDraft.trim();
+    if (!projectId || !name || name === projectName) return;
+    const saved = await window?.ipc?.invoke('renameTaskProject', {
+      id: projectId,
+      name,
+    });
+    if (saved?.name) setProjectName(saved.name);
+  };
+
+  // Mode switching confirmation pop-up window and temporary target
+  const [switchConfirmOpen, setSwitchConfirmOpen] = useState(false);
+  const [pendingTargetSlug, setPendingTargetSlug] = useState<string | null>(
+    null,
+  );
+  const [isSwitchingMode, setIsSwitchingMode] = useState(false);
+  const switchingModeRef = useRef(false);
+
+  const executeModeSwitch = useCallback(
+    async (targetSlug: string, shouldClearFiles: boolean) => {
+      const targetTypeDef = getTaskTypeBySlug(targetSlug);
+      if (!targetTypeDef) return;
+
+      switchingModeRef.current = true;
+      setIsSwitchingMode(true);
+
+      try {
+        if (!(await persistence.save())) return;
+        try {
+          localStorage.setItem('lastSubtitleTaskType', targetSlug);
+          window.dispatchEvent(
+            new CustomEvent('last-subtitle-task-type-changed', {
+              detail: targetSlug,
+            }),
+          );
+        } catch {
+          /* ignore */
+        }
+
+        if (shouldClearFiles) {
+          if (projectId) {
+            try {
+              await window?.ipc?.invoke('deleteTaskProject', projectId);
+            } catch {
+              toast.error(t('modeSwitch.saveFailed'));
+              return;
+            }
+          }
+          setFiles([]);
+          setBannerDismissed(false);
+          loadedFilesRef.current = null;
+          projectIdRef.current = null;
+          setProjectId(null);
+          setProjectName(null);
+          form.setValue('taskType', targetTypeDef.taskType);
+          await router.push(`/${locale}/tasks/${targetSlug}`);
+        } else {
+          if (projectId) {
+            try {
+              let saved;
+              if (currentRun) {
+                const previous = await window.ipc.invoke(
+                  'taskRuns:getDraft',
+                  projectId,
+                );
+                saved = await window.ipc.invoke('taskRuns:saveDraft', {
+                  projectId,
+                  expectedDraftRevision: previous?.revision || 0,
+                  config: buildTaskSnapshotFromConfig(form.getValues(), {
+                    taskType: targetTypeDef.taskType,
+                  }),
+                  files: files.map((file) => taskDraftInput(file, currentRun)),
+                });
+                setEditableRunId(null);
+              } else {
+                saved = await window?.ipc?.invoke('saveTaskProject', {
+                  id: projectId,
+                  taskType: targetTypeDef.taskType,
+                  files,
+                  taskDraft: {
+                    config: buildTaskSnapshotFromConfig(form.getValues(), {
+                      taskType: targetTypeDef.taskType,
+                    }),
+                    manuscripts: manuscriptPool,
+                  },
+                  preserveTaskProgress: true,
+                });
+              }
+              if (!saved) {
+                toast.error(t('modeSwitch.saveFailed'));
+                return;
+              }
+            } catch (err) {
+              console.error('Failed to save task project mode:', err);
+              toast.error(t('modeSwitch.saveFailed'));
+              return;
+            }
+          }
+          const query = projectId
+            ? `?project=${encodeURIComponent(projectId)}`
+            : '';
+          await router.push(`/${locale}/tasks/${targetSlug}${query}`);
+        }
+      } finally {
+        switchingModeRef.current = false;
+        setIsSwitchingMode(false);
+      }
+    },
+    [
+      locale,
+      projectId,
+      files,
+      form,
+      router,
+      t,
+      persistence.save,
+      manuscriptPool,
+      currentRun,
+    ],
+  );
+
+  const handleModeChange = useCallback(
+    async (targetSlug: string) => {
+      if (targetSlug === slug) return;
+      if (switchingModeRef.current || isSwitchingMode) return;
+      if (queueBusy) {
+        toast.warning(t('modeSwitch.busyHint'));
+        return;
+      }
+      const targetTypeDef = getTaskTypeBySlug(targetSlug);
+      if (!targetTypeDef || !typeDef) return;
+
+      const isCurrentMedia = typeDef.accepts === 'media';
+      const isTargetMedia = targetTypeDef.accepts === 'media';
+
+      // Media and subtitles that are incompatible with the current list and contain files
+      if (isCurrentMedia !== isTargetMedia && files.length > 0) {
+        setPendingTargetSlug(targetSlug);
+        setSwitchConfirmOpen(true);
+        return;
+      }
+
+      await executeModeSwitch(targetSlug, false);
+    },
+    [
+      slug,
+      isSwitchingMode,
+      queueBusy,
+      typeDef,
+      files.length,
+      t,
+      executeModeSwitch,
+    ],
+  );
+
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragging(true);
+  };
+
+  const handleDragLeave = (e: React.DragEvent) => {
+    e.preventDefault();
+    // dragleave also fires when moving the pointer over child elements inside the panel; only hide the overlay when actually leaving the panel,
+    // otherwise the overlay flickers while dragging across rows/cards.
+    if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+    setIsDragging(false);
+  };
+
+  const handleAssignManuscript = useCallback(
+    (targetFile: IFiles, manuscriptPath: string, manuscriptName?: string) => {
+      if (configLocked) return;
+      if (manuscriptPath && manuscriptPath !== '__none__') {
+        const name =
+          manuscriptName ||
+          manuscriptPath
+            .split(/[\\/]/)
+            .pop()
+            ?.replace(/\.[^.]+$/, '') ||
+          '';
+        setManuscriptPool((prev) => {
+          if (prev.some((f) => f.filePath === manuscriptPath)) return prev;
+          return [
+            ...prev,
+            {
+              uuid: uuidv4(),
+              filePath: manuscriptPath,
+              fileName: name,
+              originPath: manuscriptPath,
+              ext: manuscriptPath.split('.').pop() || '',
+            } as unknown as IFiles,
+          ];
+        });
+      }
+      setFiles((prev) =>
+        prev.map((f) => {
+          if (f.uuid !== targetFile.uuid) return f;
+          if (!manuscriptPath) {
+            const next = { ...f };
+            delete next.manuscriptPath;
+            delete next.manuscriptName;
+            return next;
+          }
+          return {
+            ...f,
+            manuscriptPath,
+            manuscriptName:
+              manuscriptPath === '__none__'
+                ? ''
+                : manuscriptName ||
+                  manuscriptPath
+                    .split(/[\\/]/)
+                    .pop()
+                    ?.replace(/\.[^.]+$/, '') ||
+                  '',
+          };
+        }),
+      );
+    },
+    [configLocked],
+  );
+
+  const handleDrop = async (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragging(false);
+    if (!typeDef || configLocked) return;
+
+    const paths: string[] = [];
+    const droppedFiles = e.dataTransfer.files;
+    for (let i = 0; i < droppedFiles.length; i++) {
+      // Electron 32+ removed File.path; prefer webUtils and fall back to .path for older preload environments
+      const filePath =
+        window?.ipc?.getPathForFile?.(droppedFiles[i]) ??
+        (droppedFiles[i] as any).path;
+      if (filePath) {
+        paths.push(filePath);
+      }
+    }
+
+    if (paths.length > 0) {
+      if (typeDef.accepts === 'subtitle') {
+        const dropped = await window?.ipc?.invoke('getDroppedFiles', {
+          files: paths,
+          taskType: 'translate',
+        });
+        appendFiles(dropped || []);
+      } else {
+        const [droppedMedia, droppedManuscript] = await Promise.all([
+          window?.ipc?.invoke('getDroppedFiles', {
+            files: paths,
+            taskType: 'media',
+          }),
+          window?.ipc?.invoke('getDroppedFiles', {
+            files: paths,
+            taskType: 'manuscript',
+          }),
+        ]);
+        handleIncomingMediaAndManuscripts(
+          droppedMedia || [],
+          droppedManuscript || [],
+        );
+      }
+    }
+  };
+
+  // Convert IFiles to the PendingFile format expected by ProofreadEditor (reusing the original home logic)
+  const pendingFileForProofread = useMemo(() => {
+    if (!proofreadFile || !typeDef) return null;
+
+    const isGenerateOnly = listFormData.taskType === 'generateOnly';
+
+    const videoPath = isSubtitleFile(proofreadFile.filePath)
+      ? undefined
+      : proofreadFile.filePath;
+
+    const sourceSubtitlePath =
+      getProofreadSourcePath(proofreadFile) ||
+      (isSubtitleFile(proofreadFile.filePath)
+        ? proofreadFile.filePath
+        : path.join(proofreadFile.directory, `${proofreadFile.fileName}.srt`));
+
+    const targetSubtitlePath = isGenerateOnly
+      ? undefined
+      : proofreadFile.tempTranslatedSrtFile || proofreadFile.translatedSrtFile;
+
+    const finalTargetPath = isGenerateOnly
+      ? undefined
+      : proofreadFile.translatedSrtFile;
+
+    return {
+      id: proofreadFile.uuid,
+      videoPath,
+      fileName: proofreadFile.fileName,
+      selectedSource: sourceSubtitlePath,
+      selectedTarget: targetSubtitlePath,
+      sourceLanguage: listFormData.sourceLanguage,
+      targetLanguage: listFormData.targetLanguage,
+      status: 'proofreading' as const,
+      finalTargetPath,
+      translateContent: listFormData.translateContent,
+      proofreadDataFile: proofreadFile.proofreadDataFile,
+    };
+  }, [proofreadFile, typeDef, listFormData]);
+
+  const readiness =
+    typeDef && dependencies.loaded
+      ? validateTaskConfigReady({
+          files,
+          typeDef,
+          formData: listFormData,
+          systemInfo,
+          providers,
+          asrProviders,
+          includeLocalCli: useLocalWhisper,
+          whisperCommand: settings.whisperCommand,
+        })
+      : null;
+  const readinessErrors =
+    readiness?.errors.filter((error) => error !== 'files_required') || [];
+  const suggestedProvider = providers.find(
+    (provider) => provider.id === resolveDefaultTranslateProviderId(providers),
+  );
+  const readinessResource = readinessErrors.some((error) =>
+    [
+      'provider_required',
+      'refine_provider_required',
+      'translation_style_requires_ai',
+    ].includes(error),
+  )
+    ? 'translation'
+    : readinessErrors.some((error) =>
+          [
+            'model_required',
+            'model_unavailable',
+            'local_command_required',
+            'speaker_diarization_unavailable',
+          ].includes(error),
+        )
+      ? 'engines'
+      : null;
+
+  if (!typeDef) return null;
+  if (!projectReady)
+    return (
+      <TaskLoadStatus
+        project
+        error={projectLoadError}
+        loading={!projectLoadError}
+        onRetry={() => setLoadAttempt((value) => value + 1)}
+      />
+    );
+
+  if (!dependencies.loaded)
+    return (
+      <TaskLoadStatus
+        error={dependencies.error}
+        loading={dependencies.loading}
+        onRetry={() => void dependencies.load()}
+      />
+    );
+
+  // Wizard task title: show recipe name for tasks started from a saved recipe, otherwise follow the snapshot's actual pipeline
+  // (dubbing / finished video) name instead of a fixed subtitle task type
+  const pipelineTitleKey = getPipelineTitleKey(formData, typeDef.accepts);
+  const pageTitle =
+    formData?.recipeName || t(`pageTitle.${pipelineTitleKey ?? typeDef.slug}`);
+
+  if (proofreadFile && pendingFileForProofread) {
+    // Inspector overlay: "Release and continue" action bar for files paused at the subtitle review gate (streamed review)
+    const atSubtitleGate = (proofreadFile as any).subtitleGate === 'review';
+    const queueIndex = subtitleReviewQueue.findIndex(
+      (f) => f.uuid === proofreadFile.uuid,
+    );
+    return (
+      <div className="flex h-full flex-col gap-2 p-4">
+        {gateReleaseBanner}
+        {atSubtitleGate && (
+          <div className="flex flex-none flex-wrap items-center gap-2 rounded-md border border-warning/40 bg-warning/[0.06] px-3 py-2">
+            <Diamond className="h-3.5 w-3.5 flex-none text-warning" />
+            <span className="min-w-0 flex-1 truncate text-xs font-medium">
+              {t('gate.inspectorLabel', {
+                index: Math.max(queueIndex, 0) + 1,
+                total: subtitleReviewQueue.length,
+              })}
+              <span className="ml-2 text-muted-foreground">
+                {proofreadFile.fileName}
+                {proofreadFile.fileExtension}
+              </span>
+            </span>
+            <Button
+              size="sm"
+              className="h-7 gap-1 text-xs"
+              disabled={gateReleasing || reviewSaving}
+              onClick={handleReleaseAndNext}
+            >
+              <Play className="h-3 w-3" />
+              {subtitleReviewQueue.length > 1
+                ? t('gate.releaseAndNext')
+                : t('gate.releaseAndFinish')}
+            </Button>
+          </div>
+        )}
+        <div
+          className="min-h-0 flex-1"
+          ref={(node) => {
+            if (node) node.inert = reviewSaving || gateReleasing;
+          }}
+        >
+          <ProofreadEditor
+            beforeReleaseRef={beforeReviewRelease}
+            projectId={projectId || undefined}
+            file={pendingFileForProofread}
+            onMarkComplete={() => setProofreadFile(null)}
+            onBack={() => setProofreadFile(null)}
+          />
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex h-full flex-col gap-2.5 p-3 overflow-hidden">
+      {gateReleaseBanner}
+      {persistence.error && (
+        <div
+          role="alert"
+          className="flex flex-none items-center gap-2 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive"
+        >
+          <div className="min-w-0 flex-1">
+            {t('projectSave.failed')}
+            <details className="text-xs">
+              <summary>{t('projectSave.details')}</summary>
+              <p className="break-words">{persistence.error}</p>
+            </details>
+          </div>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => void persistence.save()}
+          >
+            {t('projectSave.retry')}
+          </Button>
+        </div>
+      )}
+      <div className="flex flex-col items-stretch justify-between gap-2 flex-shrink-0 xl:flex-row xl:items-center xl:gap-3">
+        <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8 flex-shrink-0"
+                  aria-label={t('backToLaunchpad')}
+                  onClick={() => router.push(`/${locale}/home`)}
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom">
+                {t('backToLaunchpad')}
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+          {pipelineTitleKey ? (
+            <h1
+              className="min-w-0 shrink truncate text-base font-semibold"
+              title={pageTitle}
+              data-testid="task-pipeline-title"
+            >
+              {pageTitle}
+            </h1>
+          ) : (
+            <Tabs
+              value={slug}
+              onValueChange={handleModeChange}
+              className="shrink-0"
+            >
+              <TabsList className="h-8">
+                <TabsTrigger
+                  value="generate-translate"
+                  disabled={queueBusy || isSwitchingMode}
+                  className="h-7 text-xs px-2.5 sm:px-3"
+                >
+                  {t('pageTitle.generate-translate')}
+                </TabsTrigger>
+                <TabsTrigger
+                  value="generate"
+                  disabled={queueBusy || isSwitchingMode}
+                  className="h-7 text-xs px-2.5 sm:px-3"
+                >
+                  {t('pageTitle.generate')}
+                </TabsTrigger>
+                <TabsTrigger
+                  value="translate"
+                  disabled={queueBusy || isSwitchingMode}
+                  className="h-7 text-xs px-2.5 sm:px-3"
+                >
+                  {t('pageTitle.translate')}
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
+          )}
+          {editingName ? (
+            <div className="flex items-center gap-1 min-w-0">
+              <Input
+                autoFocus
+                value={nameDraft}
+                onChange={(e) => setNameDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') commitRename();
+                  if (e.key === 'Escape') setEditingName(false);
+                }}
+                onBlur={commitRename}
+                className="h-7 w-56 text-xs"
+              />
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7 flex-shrink-0"
+                aria-label={t('renameTask')}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={commitRename}
+              >
+                <Check className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+          ) : projectName ? (
+            <div className="group/name flex min-w-0 flex-1 items-center gap-1 overflow-hidden">
+              <span
+                className="min-w-0 flex-1 truncate text-xs text-muted-foreground"
+                title={projectName}
+              >
+                {projectName}
+              </span>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-6 w-6 flex-shrink-0 opacity-0 group-hover/name:opacity-100 transition-opacity"
+                aria-label={t('renameTask')}
+                onClick={startRename}
+              >
+                <Pencil className="h-3 w-3" />
+              </Button>
+            </div>
+          ) : (
+            <span className="text-xs text-muted-foreground whitespace-nowrap truncate">
+              {t('newTaskHint')}
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-2 flex-shrink-0">
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-8 text-xs gap-1.5"
+            onClick={handleImport}
+            disabled={configLocked}
+          >
+            <Import className="h-3.5 w-3.5" />
+            {t('import')}
+          </Button>
+          <div className="flex items-center rounded-md border p-0.5">
+            <Button
+              variant={viewMode === 'list' ? 'secondary' : 'ghost'}
+              size="icon"
+              className="h-7 w-7"
+              aria-label={t('view.list')}
+              onClick={() => handleViewModeChange('list')}
+            >
+              <List className="h-3.5 w-3.5" />
+            </Button>
+            <Button
+              variant={viewMode === 'grid' ? 'secondary' : 'ghost'}
+              size="icon"
+              className="h-7 w-7"
+              aria-label={t('view.grid')}
+              onClick={() => handleViewModeChange('grid')}
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-8 text-xs gap-1.5"
+            onClick={handleClearList}
+            disabled={!files.length || queueBusy}
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            {t('clearList')}
+          </Button>
+          {(() => {
+            const hasActiveManuscript = Boolean(
+              formData?.manuscriptPath &&
+                formData.manuscriptPath !== '__none__',
+            );
+            return (
+              <Button
+                variant="outline"
+                size="sm"
+                className="relative h-8 text-xs gap-1.5"
+                onClick={() => openSettings()}
+                disabled={configLocked}
+                title={
+                  hasActiveManuscript
+                    ? `${t('settings.title')} (${t('manuscript.label')})`
+                    : t('settings.title')
+                }
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5" />
+                {t('settings.title')}
+                {hasActiveManuscript && (
+                  <span
+                    className="absolute -top-1 -right-1 flex h-2 w-2 rounded-full bg-primary"
+                    aria-hidden="true"
+                  />
+                )}
+              </Button>
+            );
+          })()}
+        </div>
+      </div>
+
+      <div className="flex-shrink-0">
+        {router.query.project && !projectIdRef.current ? (
+          <div className="h-12 w-full animate-pulse rounded-lg border bg-muted/20" />
+        ) : (
+          <TaskConfigSections
+            key={projectId}
+            form={form}
+            formData={formData}
+            disabled={configLocked}
+            composePreferences={
+              configLocked
+                ? currentRun?.resolvedConfig.mergePreferences
+                : undefined
+            }
+          >
+            <InlineConfigBar
+              disabled={configLocked}
+              form={form}
+              formData={formData}
+              systemInfo={systemInfo}
+              providers={providers}
+              asrProviders={asrProviders as any}
+              typeDef={typeDef}
+              useLocalWhisper={useLocalWhisper}
+              refineOpen={refinePopoverOpen}
+              onRefineOpenChange={setRefinePopoverOpen}
+              summaryOpen={summaryPopoverOpen}
+              onSummaryOpenChange={setSummaryPopoverOpen}
+              onOpenSettings={openSettings}
+            />
+          </TaskConfigSections>
+        )}
+      </div>
+
+      <CompletionBanner
+        files={files}
+        typeDef={resultTypeDef!}
+        formData={listFormData}
+        taskStatus={taskStatus}
+        dismissed={bannerDismissed}
+        projectId={projectId}
+        onDismiss={() => setBannerDismissed(true)}
+        onProofread={handleProofread}
+        onRetryFailed={handleRetryFailed}
+        retryDisabled={configLocked || Boolean(draftLoadError)}
+      />
+
+      {/* Manual checkpoint summary action bar: pinned whenever any file is paused for review */}
+      {(reviewCounts.subtitle > 0 || reviewCounts.dubbing > 0) && (
+        <div className="flex flex-shrink-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-warning/40 bg-warning/[0.06] px-4 py-2.5">
+          <Diamond className="h-4 w-4 flex-none text-warning" />
+          <div className="min-w-0 flex-1 space-y-0.5 text-sm">
+            {reviewCounts.subtitle > 0 && (
+              <p className="font-medium">
+                {t('gate.barSubtitle', { count: reviewCounts.subtitle })}
+              </p>
+            )}
+            {reviewCounts.dubbing > 0 && (
+              <p className="font-medium">
+                {t('gate.barDubbing', { count: reviewCounts.dubbing })}
+              </p>
+            )}
+          </div>
+          <div className="flex flex-none items-center gap-2">
+            {reviewCounts.subtitle > 0 && (
+              <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-7 gap-1 text-xs"
+                  onClick={() => {
+                    const first = subtitleReviewQueue[0];
+                    if (first) setProofreadFile(first);
+                  }}
+                >
+                  <Edit2 className="h-3 w-3" />
+                  {t('gate.reviewOneByOne')}
+                </Button>
+                <Button
+                  size="sm"
+                  className="h-7 gap-1 text-xs"
+                  onClick={() => setReleaseAllGate('subtitle')}
+                >
+                  <Play className="h-3 w-3" />
+                  {t('gate.releaseAll')}
+                </Button>
+              </>
+            )}
+            {reviewCounts.dubbing > 0 && (
+              <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-7 gap-1 text-xs"
+                  onClick={() => {
+                    const first = (files as any[]).find(
+                      (f) => f?.dubbingGate === 'review',
+                    );
+                    if (first) handleInspectDubbing(first);
+                  }}
+                >
+                  <AudioLines className="h-3 w-3" />
+                  {t('gate.inspectDubbing')}
+                </Button>
+                <Button
+                  size="sm"
+                  className="h-7 gap-1 text-xs"
+                  onClick={() => setReleaseAllGate('dubbing')}
+                >
+                  <Play className="h-3 w-3" />
+                  {t('gate.releaseAll')}
+                </Button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      <div
+        data-testid="task-list-panel"
+        className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg bg-muted/40 p-2.5"
+        onDrop={handleDrop}
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
+      >
+        {/* Drag-and-drop indicator is an out-of-flow overlay: takes no layout space so list items do not reflow when the border appears */}
+        <div
+          aria-hidden="true"
+          data-testid="task-list-drop-overlay"
+          className={cn(
+            'pointer-events-none absolute inset-0 z-10 rounded-lg border-2 border-dashed border-primary bg-primary/5 opacity-0 transition-opacity',
+            isDragging && 'opacity-100',
+          )}
+        />
+        <ScrollArea
+          className="flex-1 min-h-0"
+          viewportRef={taskListViewportRef}
+        >
+          {viewMode === 'grid' ? (
+            <TaskGridList
+              inputsLocked={configLocked}
+              files={files}
+              typeDef={resultTypeDef!}
+              formData={listFormData}
+              taskStatus={taskStatus}
+              manuscriptPool={manuscriptPool}
+              onProofread={handleProofread}
+              onDelete={handleRemoveFile}
+              onRetry={handleRetry}
+              onReleaseGate={(file, gate) =>
+                handleReleaseGate(gate, [file.uuid])
+              }
+              onInspectDubbing={handleInspectDubbing}
+              onAssignManuscript={handleAssignManuscript}
+              onImport={handleImport}
+            />
+          ) : (
+            <TaskRowList
+              scrollElementRef={taskListViewportRef}
+              inputsLocked={configLocked}
+              files={files}
+              typeDef={resultTypeDef!}
+              formData={listFormData}
+              taskStatus={taskStatus}
+              manuscriptPool={manuscriptPool}
+              onProofread={handleProofread}
+              onDelete={handleRemoveFile}
+              onRetry={handleRetry}
+              onReleaseGate={(file, gate) =>
+                handleReleaseGate(gate, [file.uuid])
+              }
+              onInspectDubbing={handleInspectDubbing}
+              onAssignManuscript={handleAssignManuscript}
+              onImport={handleImport}
+            />
+          )}
+        </ScrollArea>
+        {files.length > 0 &&
+          !configSnapshot &&
+          taskStatus !== 'running' &&
+          readinessErrors.length > 0 && (
+            <div
+              role="status"
+              className="mt-2 flex flex-wrap items-center gap-2 text-xs text-warning"
+            >
+              {readinessErrors.map((error) => (
+                <span key={error}>{t(`readiness.${error}`)}</span>
+              ))}
+              {readinessErrors.includes('provider_required') &&
+                suggestedProvider &&
+                !configSnapshot && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      form.setValue('translateProvider', suggestedProvider.id, {
+                        shouldDirty: true,
+                      })
+                    }
+                  >
+                    {tHome('useTranslationService', {
+                      name: suggestedProvider.name,
+                    })}
+                  </Button>
+                )}
+              {readinessResource && (
+                <Link
+                  className="underline"
+                  href={`/${locale}/${readinessResource}`}
+                >
+                  {tHome('configureTaskResources')}
+                </Link>
+              )}
+            </div>
+          )}
+        <div className="mt-3 flex items-center justify-between flex-shrink-0">
+          <span className="text-xs text-muted-foreground">
+            {currentRun
+              ? t(
+                  configLocked
+                    ? 'processing.configLocked'
+                    : 'processing.adjustAndRepeat',
+                )
+              : files.length > 0
+                ? t('taskCount', { count: files.length })
+                : ''}
+          </span>
+          <TaskControls
+            allowRetry={!runConfigChanged && !runInputsChanged}
+            ready={
+              projectReady &&
+              dependencies.loaded &&
+              !configLocked &&
+              !draftLoadError &&
+              (Boolean(currentRun) ||
+                Boolean(configSnapshot) ||
+                Boolean(readiness?.valid))
+            }
+            beforeStart={persistence.save}
+            promptEmbeddedSubtitles={!currentRun}
+            formData={formData}
+            files={files}
+            typeDef={typeDef}
+            projectId={projectId}
+            onOpenRefine={() => {
+              setRefinePopoverOpen(true);
+              const el = document.getElementById('ai-refine-control-container');
+              el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }}
+            onOpenSummary={() => {
+              setSummaryPopoverOpen(true);
+              const el = document.getElementById('summary-control-container');
+              el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }}
+            onStatusChange={handleStatusChange}
+            onTaskDispatched={handleTaskDispatched}
+            autoStart={
+              autoStartPending &&
+              configLoaded &&
+              (!router.query.project || Boolean(projectIdRef.current))
+            }
+          />
+        </div>
+      </div>
+
+      {draftLoadError && (
+        <div role="alert" className="text-sm text-destructive">
+          {draftLoadError}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setLoadAttempt((value) => value + 1)}
+          >
+            {t('projectSave.retry')}
+          </Button>
+        </div>
+      )}
+      <LogPanel className="flex-shrink-0" projectId={projectId} />
+      {retrySubmission.dialog}
+
+      <TaskSettingsSheet
+        open={settingsOpen}
+        onOpenChange={setSettingsOpen}
+        form={form}
+        formData={formData}
+        typeDef={typeDef}
+        tab={settingsTab}
+        onTabChange={setSettingsTab}
+      />
+
+      {/* Secondary confirmation dialog for releasing all (includes file count) */}
+      <AlertDialog
+        open={releaseAllGate !== null}
+        onOpenChange={(open) => {
+          if (!open) setReleaseAllGate(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('gate.releaseAllTitle')}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('gate.releaseAllDesc', {
+                count:
+                  releaseAllGate === 'subtitle'
+                    ? reviewCounts.subtitle
+                    : reviewCounts.dubbing,
+              })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t('gate.releaseAllCancel')}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (releaseAllGate) handleReleaseGate(releaseAllGate);
+                setReleaseAllGate(null);
+              }}
+            >
+              {t('gate.releaseAllConfirm')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Mode-switch confirmation dialog (when media and subtitle inputs are incompatible) */}
+      <AlertDialog
+        open={switchConfirmOpen}
+        onOpenChange={(open) => {
+          setSwitchConfirmOpen(open);
+          if (!open) setPendingTargetSlug(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('modeSwitch.confirmTitle')}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('modeSwitch.incompatibleDesc')}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setPendingTargetSlug(null)}>
+              {t('modeSwitch.cancel')}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (pendingTargetSlug) {
+                  executeModeSwitch(pendingTargetSlug, true);
+                  setPendingTargetSlug(null);
+                }
+              }}
+            >
+              {t('modeSwitch.confirm')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}
+
+export function getStaticPaths() {
+  const locales = ['en', 'zh'];
+  return {
+    fallback: false,
+    paths: locales.flatMap((locale) =>
+      TASK_TYPES.map((type) => ({
+        params: { locale, type: type.slug },
+      })),
+    ),
+  };
+}
+
+export async function getStaticProps(context) {
+  return {
+    // translateControl: needed by the summary prompt editor inside the "Generate summary" popover.
+    props: await getI18nProperties(context, [
+      'common',
+      'home',
+      'tasks',
+      'dubbing',
+      'subtitleMerge',
+      'translateControl',
+    ]),
+  };
+}

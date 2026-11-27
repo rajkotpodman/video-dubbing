@@ -1,0 +1,95 @@
+name: Windows drive-root export
+
+# issue #590: When a video is placed at a drive root (e.g. F:\video.mp4), subtitle export fails at the mkdir step; placing it in any subdirectory works.
+# The cause is the Windows + Node combination, not the OS forbidding writes to a drive root:
+#   Calling fs.mkdir on an existing volume root (even with recursive: true) makes Windows CreateDirectory return
+#   ERROR_ACCESS_DENIED (instead of ERROR_ALREADY_EXISTS), which libuv maps to EPERM. Node's recursive mkdir only swallows
+#   EEXIST, so it throws `EPERM: operation not permitted, mkdir 'F:\'` (documented in Node's fs.mkdir docs).
+#   The fix is in main/helpers/ensureDirectory.ts: skip calling mkdir if the directory already exists.
+# ci.yml only runs on Ubuntu, where POSIX mkdir('/') returns EEXIST, so it cannot catch this class of issue. Here on a Windows
+# runner's real volume roots (C:\, D:\), we do two things:
+#   1. probe: only report actual runtime behavior (mkdir on a volume root fails, while creating files / mkdtemp / hard links inside it succeed),
+#      confirming that the premise "mkdir on a volume root fails" still holds on the current runner and Node version;
+#   2. verify: run the full "export subtitle" publish flow using the app's real createComposeOutput + copyIndependent + ensureDirectorySync,
+#      asserting that export succeeds whether the video is at a drive root or in a subdirectory.
+# Cannot simulate drive letters with subst: a subst drive points to a regular directory, where CreateDirectory returns "already exists" and won't reproduce the bug.
+# Node 20.16.0 is the version bundled in Electron 30.5.1 (what the app actually runs); 22.14.0 matches the rest of CI.
+# Uses no secrets and publishes no artifacts.
+#
+# Triggers: PRs / merges to main touching relevant files, or manual dispatch.
+on:
+  pull_request:
+    paths:
+      - 'main/helpers/compose/composeOutput.ts'
+      - 'main/helpers/ensureDirectory.ts'
+      - 'main/helpers/taskRuns/adapters.ts'
+      - 'main/helpers/taskRuns/artifacts.ts'
+      - 'main/helpers/taskRuns/storageIO.ts'
+      - 'main/helpers/videoDownload/scheduler.ts'
+      - 'scripts/windows-driveroot/**'
+      - 'scripts/windows-nonascii/lib.mjs'
+      - 'scripts/windows-nonascii/ts-require.cjs'
+      - '.github/workflows/windows-driveroot.yml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'main/helpers/compose/composeOutput.ts'
+      - 'main/helpers/ensureDirectory.ts'
+      - 'main/helpers/taskRuns/adapters.ts'
+      - 'main/helpers/taskRuns/artifacts.ts'
+      - 'main/helpers/taskRuns/storageIO.ts'
+      - 'main/helpers/videoDownload/scheduler.ts'
+      - 'scripts/windows-driveroot/**'
+      - 'scripts/windows-nonascii/lib.mjs'
+      - 'scripts/windows-nonascii/ts-require.cjs'
+      - '.github/workflows/windows-driveroot.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-driveroot-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  drive-root:
+    name: Drive-root export (Node ${{ matrix.node }})
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        node:
+          - 20.16.0
+          - 22.14.0
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out Git repository
+        uses: actions/checkout@v4
+
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: yarn
+
+      # The scripts only need typescript (to transpile .ts source in the app and require it directly), without the Electron binary or native libs:
+      # skip postinstall. --ignore-engines: some dependencies declare a higher Node version and would be blocked by yarn on 20.16.0,
+      # whereas here we only run this repo's scripts and not those dependencies.
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile --ignore-scripts --ignore-engines
+
+      - name: Volumes on this runner
+        run: powershell -NoProfile -Command "Get-Volume | Where-Object DriveLetter | Format-Table DriveLetter,FileSystem,Size,SizeRemaining -AutoSize" || true
+
+      # Report only: how mkdir behaves on real volume roots and whether writing files at a volume root is allowed
+      - name: Probe drive roots (runtime behaviour)
+        run: node scripts/windows-driveroot/probe-drive-root.mjs
+
+      # Assert: the app's real "export subtitle" publish flow succeeds whether the video is at a drive root or in a subdirectory
+      - name: Verify subtitle export at a drive root
+        run: node scripts/windows-driveroot/verify-export-at-root.mjs

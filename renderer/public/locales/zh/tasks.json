@@ -1,0 +1,808 @@
+{
+  "projectSave": {
+    "loading": "Loading task draft...",
+    "retryLoad": "Retry loading",
+    "failed": "The task draft could not be saved. Current changes are not on disk.",
+    "details": "Error details",
+    "retry": "Retry save",
+    "loadFailed": "The task draft could not be loaded. Editing and running are unavailable."
+  },
+  "readiness": {
+    "translation_style_requires_ai": "Conversational translation requires an AI provider. Select one, or choose standard translation in More settings › Common.",
+    "speaker_diarization_unavailable": "Speaker models or runtime are unavailable. Install them on the Engines page, or turn off speaker diarization in More settings › Common.",
+    "tts_unavailable": "The selected speech engine is missing or not configured.",
+    "tts_voice_unavailable": "The selected voice is no longer available. Select it again.",
+    "tts_language_unsupported": "The selected speech engine does not support the dubbing language.",
+    "files_required": "Add task files first.",
+    "subtitle_files_required": "This task accepts subtitle files only.",
+    "model_required": "Select a model for this task.",
+    "model_unavailable": "The selected engine or model is unavailable. Reinstall it or select a ready model.",
+    "local_command_required": "Configure the local Whisper command first.",
+    "target_language_required": "Select a translation target language.",
+    "provider_required": "The selected translation provider is missing or not configured.",
+    "refine_provider_required": "Select a configured AI provider for subtitle refinement or turn refinement off.",
+    "input_unavailable": "An input file was moved or deleted. Select it again.",
+    "paired_subtitle_unavailable": "A paired subtitle was moved or deleted. Pair it again."
+  },
+  "subtitleFilesRequired": "Subtitle translation accepts subtitle files only. Remove audio, video and other non-subtitle files from the list. Use a transcription task for audio or video.",
+  "parakeet": {
+    "modelUnavailable": "Model {{model}} is unavailable. Select an installed model in task settings. For a task with fixed settings, reinstall its model or create a new task.",
+    "languageMismatch": "{{model}} does not support source language {{language}}. Results may be inaccurate. Your selection is unchanged."
+  },
+  "pageTitle": {
+    "generate-translate": "Video → bilingual subtitles",
+    "generate": "Video → original subtitles",
+    "translate": "Translate existing subtitles",
+    "pipelineDubCompose": "Video → dubbed final cut",
+    "pipelineCompose": "Video → subtitled final cut",
+    "pipelineDub": "Video → dubbing",
+    "pipelineDubSubtitle": "Subtitles → dubbing"
+  },
+  "snapshotBar": {
+    "fixedTip": "Created via the wizard — the configuration was locked in at creation and runs with the task. To change it, start a new task from the launchpad.",
+    "composeHard": "Burned-in subtitles",
+    "composeSoft": "Soft subtitles",
+    "composeNone": "No subtitles",
+    "qualityOriginal": "Original quality",
+    "qualityHigh": "High quality",
+    "qualityStandard": "Standard quality",
+    "encoderHardware": "Hardware accel",
+    "forceTranscription": "Off, force transcription"
+  },
+  "wizard": {
+    "filesTitle": "Step 1 · Add files",
+    "importFiles": "Import files",
+    "dropHint": "Drag video, subtitle, or reference script files here, or use the button in the top-right",
+    "detectedMedia": "{{count}} video/audio file(s) detected",
+    "detectedSubtitle": "{{count}} subtitle file(s) detected",
+    "detectedPaired": "{{media}} video/audio file(s) · {{paired}} subtitle pair(s)",
+    "pairHint": "Pairing subtitles skips transcription; adding reference scripts auto-corrects text. Supports auto-pairing and manual selection",
+    "pairSelectPlaceholder": "Select subtitle",
+    "pairBrowse": "Pick subtitle from disk",
+    "pairTxtUnsupported": "txt subtitles have no timeline and cannot be paired",
+    "pairAttached": "Paired",
+    "pairUnmatched": "Not paired — will be ignored",
+    "removeFile": "Remove",
+    "goalsTitle": "Step 2 · What I want",
+    "goal": {
+      "subtitle": "Subtitles",
+      "subtitleDesc": "Transcribe subtitles from the video",
+      "translate": "Translated subtitles",
+      "translateDesc": "Translate subtitles into a target language",
+      "dub": "Dubbing",
+      "dubDesc": "Read the subtitles with an AI voice",
+      "video": "Final video",
+      "videoDesc": "Compose subtitles (and dubbing) into the video"
+    },
+    "goalSubtitleHave": "You added subtitle files",
+    "goalSubtitlePaired": "Uses your matching subtitles — transcription is skipped",
+    "goalSubtitleAlways": "Video tasks always produce subtitles",
+    "goalVideoNeedsMedia": "Requires video input to compose",
+    "goalVideoNeedsVideoStream": "Audio-only files cannot produce a final video",
+    "chainLabel": "Workflow:",
+    "chainEmpty": "Pick goals above to preview the workflow",
+    "subtitleConfigTitle": "Subtitle settings",
+    "dubConfigTitle": "Dubbing settings",
+    "dubEngine": "Engine",
+    "dubEnginePlaceholder": "Select engine",
+    "dubVoice": "Voice",
+    "dubVoicePlaceholder": "Select voice",
+    "dubSpeed": "Speed",
+    "notReady": "not ready",
+    "dubBillingHint": "Cloud dubbing bills by characters; cost depends on the final subtitle text",
+    "composeConfigTitle": "Final video settings",
+    "composeSubtitle": "Subtitles",
+    "composeHard": "Burn into video (recommended)",
+    "composeSoft": "Soft subtitles (toggleable, MKV)",
+    "composeNone": "No subtitles (dub track only)",
+    "composeStyle": "Subtitle style",
+    "composeStyleGroupSystem": "Built-in presets",
+    "composeStyleGroupMine": "My styles",
+    "composeQuality": "Export quality",
+    "composeEncoder": "Encoder",
+    "composeEncoderUnavailable": "(unavailable on this device)",
+    "composeAudioHint": "The dub track will replace the original audio automatically",
+    "composeContentHint": "Subtitles in the final video follow the \"Output content\" setting: {{content}}",
+    "composeStyleHint": "Fine-tune styles in the compose workbench and save them as my styles. ",
+    "composeStyleLink": "Adjust style",
+    "gatesTitle": "Manual review (optional)",
+    "gateSubtitle": "Subtitle review",
+    "gateSubtitleDesc": "Pause after subtitles for your check before dubbing/composing",
+    "gateDubbing": "Dub review",
+    "gateDubbingDesc": "Pause after dubbing for a listen before composing",
+    "gatesHint": "You'll be notified at each stop; release to continue automatically. Turn both off for fully automatic direct output.",
+    "blockNoFiles": "Add the files to process first",
+    "blockNoModel": "No speech model available yet",
+    "blockNoProvider": "Translation service is not configured",
+    "blockNoTts": "Dubbing engine is not ready",
+    "blockVideoNeedsMedia": "Final video needs video input — uncheck it or add video files",
+    "blockVideoNeedsVideoStream": "Final video needs a video stream — remove audio-only files or uncheck it",
+    "blockUnpairedMedia": "{{count}} video(s) have no subtitle paired — pick one on the video row, add files, or remove them",
+    "blockNoGoal": "Pick at least one goal",
+    "blockRefineFollow": "AI refine cannot follow the translation service (translation is off or not an AI provider) — open Segmentation & Refine in the toolbar and pick a provider explicitly",
+    "blockRefineFollowNeedsAi": "\"{{feature}}\" requires an LLM / AI provider, but the selected \"{{provider}}\" is a traditional MT service",
+    "blockRefineFollowTranslationOff": "\"{{feature}}\" is enabled but translation is off (cannot follow) — please enable translation or select a refine provider explicitly",
+    "blockRefineProviderInvalid": "The selected AI refine provider is unavailable (missing or not configured) — pick another one",
+    "refineFeatureBoth": "AI semantic segmentation and text correction",
+    "refineFeatureSegmentation": "AI semantic segmentation",
+    "refineFeatureCorrection": "AI text correction",
+    "refineActionDisableCorrection": "Disable AI correction",
+    "refineActionDisableSegmentation": "Disable AI segmentation",
+    "refineActionDisableBoth": "Disable AI refine",
+    "refineActionUseProvider": "Use {{name}}",
+    "refineActionAdjust": "Configure refine",
+    "blockSummaryFollow": "Summary cannot follow the translation service because it is not a configured AI provider — pick a summary provider",
+    "blockSummaryProviderInvalid": "The selected summary provider is unavailable (missing, not AI, or not configured) — pick another one",
+    "summaryActionDisable": "Turn off summary",
+    "summaryActionAdjust": "Adjust summary",
+    "goConfigure": "Configure",
+    "readyHint": "Ready: {{count}} file(s) will be processed automatically",
+    "clearFiles": "Clear list",
+    "draftRestored": "Restored previous task draft ({{count}} files)",
+    "clearDraft": "Clear draft",
+    "start": "Start",
+    "recipe": {
+      "save": "Save as recipe",
+      "dialogTitle": "Save as Recipe",
+      "dialogDesc": "Save the current goals and settings as a recipe — reuse it from the Launchpad with one click or a file drop.",
+      "namePlaceholder": "Recipe name, e.g. English video → Chinese dubbed film",
+      "cancel": "Cancel",
+      "confirm": "Save",
+      "saved": "Recipe \"{{name}}\" saved — find it on the Launchpad",
+      "applied": "Recipe \"{{name}}\" applied"
+    }
+  },
+  "backToLaunchpad": "Back to task picker",
+  "newTaskHint": "New task · saved to recent tasks once files are added",
+  "renameTask": "Rename task",
+  "configBar": {
+    "model": "Speech model",
+    "sourceLanguage": "Video language",
+    "subtitleSourceLanguage": "Source language",
+    "targetLanguage": "Translate to",
+    "provider": "Translation service",
+    "scenario": "Scenario",
+    "tagAi": "AI / LLM",
+    "tagTraditional": "Traditional MT",
+    "toastTraditionalRefineConflict": "Switched to \"{{provider}}\". Since \"{{feature}}\" is enabled, traditional MT cannot be used for AI refine — please select an AI provider in \"Line break & refine\" or disable it.",
+    "output": "Output",
+    "style": "Output content",
+    "format": "Subtitle format",
+    "embeddedSubtitles": "Prefer embedded subtitles",
+    "glossary": "Glossary",
+    "glossaryAllEnabled": "All enabled",
+    "glossaryNone": "None",
+    "glossaryCount": "{{count}} selected",
+    "glossaryDisabled": "disabled",
+    "glossaryRestoreDefault": "Restore default (all enabled)",
+    "glossaryEmpty": "No glossaries yet",
+    "glossaryGoManage": "Add glossary",
+    "glossaryIntro": "Choose which glossaries this task will match. Leave untouched to use every enabled glossary.",
+    "generateSummary": "Generate summary",
+    "summaryIntro": "Reads the whole subtitle file before translating and writes a short summary of people, tone and terms. The summary is sent to the AI with every batch so names and tone stay consistent in long videos. Costs one extra AI call.",
+    "summaryStateOff": "Off",
+    "summaryStateWarning": "Set up",
+    "summaryEnableLabel": "Enable summary",
+    "summaryEnableHint": "New tasks reuse this choice",
+    "summaryProvider": "Summary service",
+    "summaryProviderPlaceholder": "Choose an AI service",
+    "summaryProviderMissing": "No configured AI translation service yet",
+    "summaryGoConfigure": "Set up an AI service",
+    "summaryFollowHint": " (follows translation)",
+    "summaryFollowLabel": "Follows translation service",
+    "summarySkipHint": "Short files (under 20 cues, or a single translation batch) skip the summary automatically.",
+    "summaryNotInjectedHint": "The current translation service is not an AI model, so it cannot read the summary. It is kept for reference only and will not improve the translation.",
+    "summaryEditPrompt": "Customize summary prompt",
+    "summaryEditPromptHint": "Global setting, applies to all tasks",
+    "summaryPromptCustomized": "Customized"
+  },
+  "manuscript": {
+    "label": "Reference script",
+    "globalLabel": "Global reference script (fallback)",
+    "select": "Choose TXT / Markdown",
+    "clear": "Clear reference script",
+    "hint": "Optional. Matches the script in order after transcription, replaces only high-confidence text, and always keeps the ASR timeline.",
+    "globalHint": "Global Reference Script (used by default for videos without specific script)",
+    "globalAdvancedHint": "Videos without a specific script will default to this script for correction; individual files can be overridden or skipped inline. Always preserves ASR timeline.",
+    "tagSpecific": "Script: {{name}}",
+    "tagGlobal": "Global: {{name}}",
+    "addScript": "+ Script",
+    "changeScript": "Change script",
+    "unlinkScript": "Unlink script",
+    "skipScript": "Skip manuscript for this video",
+    "browseLocal": "Choose local file...",
+    "poolLabel": "Candidate scripts",
+    "poolAddedToast": "Saved {{count}} reference script(s) to candidate pool; will auto-match after videos are added",
+    "poolSingleAddedToast": "Saved reference script \"{{name}}\"; will auto-match after videos are added",
+    "emptyWaitingVideos": "{{count}} script(s) waiting in pool; drop videos to auto-match",
+    "autoMatchedToast": "Automatically matched {{count}} video(s) with same-name scripts",
+    "singleMatchedToast": "Linked script \"{{scriptName}}\" to \"{{videoName}}\"",
+    "unmatchedToast": "Script \"{{name}}\" did not match any video name (can be assigned manually)",
+    "chainTooltip": "Script Match: {{matched}}/{{total}} video(s) configured with script",
+    "unpairedNonBlockingHint": "Videos without scripts will transcribe normally without blocking",
+    "selected": "Reference script selected: {{name}}",
+    "cleared": "Reference script cleared",
+    "stageSummary": "Script matched {{replaced}}/{{total}} cues, {{confidence}}% average confidence",
+    "stageWarning": "Script matching safely fell back: {{reason}}",
+    "error": {
+      "unsupported": "Only TXT, MD, or Markdown reference scripts are supported",
+      "notFound": "The reference script no longer exists",
+      "notFile": "The selected item is not a file",
+      "tooLarge": "The reference script must be 1 MB or smaller",
+      "tooComplex": "The reference script has too much matchable or fragmented text",
+      "empty": "The reference script contains no matchable text",
+      "invalidEncoding": "The script encoding is unsupported; use UTF-8, UTF-16, GBK, or GB18030",
+      "unreadable": "The reference script could not be read",
+      "noCues": "The source subtitle has no timed cues to match",
+      "noMatch": "No match met the safety threshold; the original transcription was kept",
+      "timeline": "Timeline validation failed; the original transcription was kept",
+      "processing": "The script could not be processed; the original transcription was kept"
+    }
+  },
+  "notConfigured": " (not configured)",
+  "providerGroup": {
+    "configured": "Configured",
+    "notConfigured": "Others (not configured)"
+  },
+  "skippedDuplicates": "Skipped {{count}} duplicate file(s)",
+  "goDownloadModel": "Download model",
+  "goConfigureProvider": "Set up service",
+  "settings": {
+    "title": "More settings",
+    "description": "Defaults suit most videos. Adjust only what you need.",
+    "tabs": {
+      "common": "Common",
+      "expert": "Expert"
+    },
+    "summary": {
+      "scenario": "Scenario",
+      "adjusted": "{{count}} adjusted",
+      "restore": "Restore scenario defaults"
+    },
+    "groups": {
+      "source": "Subtitle source",
+      "assist": "Recognition aids",
+      "translate": "Translation & polish",
+      "output": "Output & saving",
+      "run": "Run",
+      "strategy": "Recognition strategy",
+      "segmentTuning": "Line-break tuning",
+      "decoding": "Decoding parameters"
+    },
+    "strategy": {
+      "hint": "Decides whether recognition favors keeping every detail or suppressing repeated and hallucinated lines. The scenario already picked a fitting level; change it only to override.",
+      "unsupported": "The current engine (cloud transcription / local command) does not use a recognition strategy; the service or command decides the result."
+    }
+  },
+  "outcome": {
+    "label": "Recognition strategy",
+    "recommended": "Recommended",
+    "accurate": {
+      "title": "Most accurate text",
+      "desc": "Finest segmentation and the most complete punctuation; keeps each sentence as faithfully as possible. May occasionally add a stray line over silence/background noise.",
+      "fasterWhisperDesc": "Prioritizes brief and quiet speech to reduce omissions. Background sounds may produce extra subtitles, and recognition may take longer.",
+      "scene": "Best for lectures, interviews, talking-head videos where complete text matters most"
+    },
+    "balanced": {
+      "title": "Balanced",
+      "desc": "Complete yet clean text with a stable timeline; stray lines over silence are basically gone — a safe choice for most videos.",
+      "scene": "Best for most videos; pick this if unsure"
+    },
+    "clean": {
+      "title": "Cleanest & most stable",
+      "desc": "Suppresses repeats and hallucinated lines most aggressively with the most restrained text; may drop some unclear speech.",
+      "scene": "Best for long videos or material with music / applause / long silence"
+    },
+    "custom": {
+      "title": "Manual tuning",
+      "desc": "Manually tune context length, VAD, repetition reduction and other low-level parameters.",
+      "sectionTitle": "Manual parameters",
+      "sherpaNote": "For the current engine (FunASR / Qwen / FireRed / Parakeet), VAD is always on and there is no context-length / repetition concept. To fine-tune VAD sensitivity, use the Settings page."
+    },
+    "compare": {
+      "toggle": "See how the effects differ",
+      "caption": "Roughly how the same speech (with a short silence at the end) appears at each level:",
+      "accurate": "Today, let's go over this new feature. Thanks for watching.",
+      "balanced": "Today let's go over this new feature.",
+      "clean": "Today let's go over this new feature"
+    }
+  },
+  "embeddedSubtitleSetting": {
+    "description": "When a video carries a text subtitle track, extract it instead of running speech recognition. Videos without one are transcribed as usual.",
+    "promptLabel": "Ask me before starting",
+    "promptDescription": "When a video has embedded subtitles, ask once before the task starts."
+  },
+  "vad": {
+    "label": "Voice activity detection (VAD)",
+    "on": "Faster and steadier: the built-in whisper engine only transcribes inside detected speech, skipping silence/background noise and greatly reducing repeated or hallucinated lines there; lines are aligned token-by-token to the speech segments, so the timeline hugs the speech and stays stable.",
+    "off": "Most complete text: the built-in whisper engine segments more finely with fuller punctuation (recommended for short/medium files and Chinese); stray lines over silence are curbed by an energy fallback; other engines such as faster-whisper may still produce repeated or hallucinated lines over silence/music.",
+    "hint": "Turn off for the most complete text and finest segmentation; keep on for the steadiest timeline and fewest stray lines over silence. Applies only to this task."
+  },
+  "reduceRepetition": {
+    "label": "Reduce repetition / hallucinated lines",
+    "on": "On: drops previous-text conditioning and suppresses repeats, greatly reducing looped lines over silence/repetition; coherence on clean speech may drop slightly.",
+    "off": "Off: engine defaults (keeps cross-segment coherence); long videos or silence may produce repeated or hallucinated lines.",
+    "hint": "Turn on when subtitles loop or repeat heavily. Applies only to this task, with faster-whisper or whisper.cpp."
+  },
+  "fasterWhisperAdvanced": {
+    "title": "Advanced decoding parameters",
+    "summary": "Optional; leave blank to use engine defaults",
+    "description": "Applies only to the current faster-whisper task. Values are type- and range-checked before dispatch. Blank fields send no overrides and preserve the engine's default strategy.",
+    "runtimeNote": "Requires the latest faster-whisper runtime with advanced-parameter forwarding. Older runtimes may ignore some settings; check for updates in Resources → Engines.",
+    "rangeError": "Enter a number between {{min}} and {{max}}",
+    "integerRangeError": "Enter a whole number between {{min}} and {{max}}",
+    "reset": "Reset all to engine defaults",
+    "fields": {
+      "beam_size": {
+        "label": "Beam size",
+        "placeholder": "Engine default: 5",
+        "hint": "Whole number from 1–20. Higher values can improve decoding stability at the cost of more computation and time."
+      },
+      "best_of": {
+        "label": "Best of",
+        "placeholder": "Engine default: 5",
+        "hint": "Whole number from 1–20. Keeps more candidates when sampling above zero temperature; higher values cost more computation."
+      },
+      "temperature": {
+        "label": "Sampling temperature",
+        "placeholder": "Engine default: adaptive 0.0 → 1.0 fallback",
+        "hint": "Range 0–1. Higher is more random; a single value replaces the engine's default multi-temperature fallback sequence."
+      },
+      "compression_ratio_threshold": {
+        "label": "Compression ratio threshold",
+        "placeholder": "Engine default: 2.4",
+        "hint": "Range 0–10. Decoding falls back when text compression exceeds this value; low values may cause more retries."
+      },
+      "log_prob_threshold": {
+        "label": "Average log-probability threshold",
+        "placeholder": "Engine default: -1.0",
+        "hint": "Range -5–0. Decoding falls back when the average log probability is below this value."
+      },
+      "no_speech_threshold": {
+        "label": "No-speech threshold",
+        "placeholder": "Engine default: 0.6",
+        "hint": "Range 0–1. Works with the log-probability threshold to skip no-speech segments; lower values skip more readily."
+      }
+    }
+  },
+  "subtitleLength": {
+    "label": "Line breaking",
+    "modeSmart": "Standard segmentation (default)",
+    "modeUnlimited": "No length limit",
+    "modeCustom": "Custom length limit",
+    "modeAi": "AI semantic segmentation (human-like)",
+    "hintSmart": "Splits lines at speech pauses and punctuation, keeping each subtitle at a readable length. Free and works out of the box.",
+    "hintUnlimited": "Split only at speech pauses and punctuation. Lines are never force-split by length and may run long.",
+    "hintCustom": "Lines over the limit are split at punctuation or word boundaries, never inside a word.",
+    "hintAi": "The AI breaks lines by meaning — numbers and fixed phrases are never cut by pauses. Requires an AI provider; falls back to standard segmentation on failure."
+  },
+  "chinesePunctuation": {
+    "label": "Strip Chinese punctuation",
+    "hint": "Replace Chinese punctuation (fullwidth comma, period, pause mark, question mark, exclamation mark, etc.) in Chinese subtitles with spaces and trim trailing spaces for cleaner subtitles. Applies to the source when the source language is Chinese, and to the translation when the target is Chinese."
+  },
+  "speakerDiarization": {
+    "warnings": {
+      "SPEAKER_DIARIZATION_AUDIO_UNAVAILABLE": "Speaker analysis skipped: media audio is unavailable. Check the source and retry.",
+      "SPEAKER_DIARIZATION_MODEL_UNAVAILABLE": "Speaker analysis skipped: models or runtime are unavailable. Install them on the Engines page and retry.",
+      "SPEAKER_DIARIZATION_INFERENCE_FAILED": "Speaker analysis failed. Subtitles were kept. Check the log and retry.",
+      "SPEAKER_DIARIZATION_EMPTY_RESULT": "Speaker analysis found no speech. Subtitles were kept.",
+      "SPEAKER_DIARIZATION_SUBTITLE_UNAVAILABLE": "Speakers were detected but no subtitles could receive labels. Roles were saved in proofreading data.",
+      "SPEAKER_DIARIZATION_ANNOTATION_FAILED": "Speaker labels could not be saved. Roles remain in proofreading data. Check the log.",
+      "SPEAKER_DIARIZATION_IMPORTED_SUBTITLE_PROTECTED": "Imported subtitles were kept unchanged. Roles were saved in proofreading data without adding labels to the input file."
+    },
+    "label": "Speaker diarization",
+    "hint": "After transcription and translation, analyze the full audio locally and align each cue with its speakers. Processing time scales with audio length; you can choose whether to write speaker labels into exported subtitle files.",
+    "modelReady": "Runtime and model ready",
+    "modelMissing": "Not ready",
+    "modelMissingHint": "Install the runtime and speaker models on the Engines page before starting, or turn off speaker diarization.",
+    "speakerCount": "Number of speakers",
+    "speakerCountHint": "Specifying a known count is usually more stable",
+    "autoDetect": "Auto detect",
+    "embedInSubtitle": "Write speaker labels to subtitle files",
+    "embedInSubtitleHint": "When off, exported SRT/TXT and other subtitle files stay clean; speaker metadata is kept only in the app's proofread data.",
+    "summaryLabel": "Speaker diarization",
+    "summaryAuto": "Auto detect",
+    "summaryKnown": "{{count}} speakers",
+    "summaryEmbedded": "embedded",
+    "summaryMetadataOnly": "in-app only"
+  },
+  "refine": {
+    "provider": {
+      "label": "Refine provider",
+      "follow": "Follow translation service (current: {{name}})",
+      "followUnavailable": "Follow translation service (unresolvable)",
+      "followBlocked": "Translation is off or not an AI provider — pick an AI provider explicitly.",
+      "hint": "Shared by AI segmentation and correction, which also use its Batch Concurrency and Request Interval settings. Defaults to following the translation service; you can also pick a different one (e.g. a large model for translation, local Ollama for refining)."
+    },
+    "approxNote": "The current transcription engine has no word-level timestamps; AI segmentation will use an approximate timeline (proportional interpolation within each cue).",
+    "summary": {
+      "segmentation": "Semantic split",
+      "correction": "Correction"
+    },
+    "control": {
+      "label": "Line break & refine",
+      "title": "Line break & refine",
+      "intro": "Choose how lines break, and whether AI should polish the text. AI features fall back automatically on failure — never worse than off.",
+      "state": {
+        "smart": "Standard",
+        "unlimited": "No limit",
+        "custom": "≤ {{n}} chars",
+        "ai": "AI split",
+        "corrSuffix": " · Fix",
+        "warningSuffix": " (Config required)"
+      },
+      "corrLabel": "AI text correction",
+      "corrHint": "Fix homophones and typos, remove fillers like \"um / uh\", normalize punctuation and casing — timing stays untouched.",
+      "maxCharsLabel": "Max length per line",
+      "maxCharsPlaceholder": "Empty = smart default (~20 CJK chars)",
+      "maxCharsHint": "CJK characters count as 2 (40 ≈ 20 Chinese characters), Latin counts per character. Over-long lines split safely at word boundaries."
+    }
+  },
+  "stage": {
+    "extract": "Extract",
+    "transcribe": "Transcribe",
+    "refine": "Refine",
+    "manuscript": "Script match",
+    "summarize": "Summary",
+    "translate": "Translate",
+    "speakerDiarization": "Speaker diarization",
+    "export": "Export subtitles",
+    "dubbing": "Dub",
+    "compose": "Compose"
+  },
+  "summarize": {
+    "error": {
+      "skipped-trivial": "File is short or fits in one batch; summary skipped",
+      "skipped-resume": "Resumed with existing translation; summary not generated",
+      "empty": "Summary was empty; translation continued",
+      "empty-after-think-strip": "Summary contained only thinking text; skipped",
+      "provider-unresolved": "Summary provider could not be resolved; skipped",
+      "provider-not-ai": "Summary provider is not an AI service; skipped",
+      "provider-unconfigured": "Summary provider is not fully configured; skipped",
+      "call-failed": "Summary call failed; translation continued"
+    }
+  },
+  "gate": {
+    "subtitle": "Subtitle review",
+    "dubbing": "Dub review",
+    "reviewBadge": "Needs review",
+    "reviewTooltip": "This file is waiting for your review; it continues automatically once released",
+    "review": "Review",
+    "inspectDubbing": "Check dubbing",
+    "release": "Release",
+    "releaseAndNext": "Release & next",
+    "releaseAndFinish": "Release & continue",
+    "inspectorLabel": "Subtitle review · {{index}} of {{total}}",
+    "barSubtitle": "{{count}} file(s) waiting for subtitle review",
+    "barDubbing": "{{count}} file(s) waiting for dub review",
+    "reviewOneByOne": "Review one by one",
+    "releaseAll": "Release all",
+    "releaseAllTitle": "Release all?",
+    "releaseAllDesc": "{{count}} file(s) will skip review and continue processing (dubbing/composing may take time and incur cost).",
+    "releaseAllConfirm": "Release all",
+    "releaseAllCancel": "Cancel"
+  },
+  "row": {
+    "aiCorrectionValidationFailed": "AI correction failed validation for {{count}} cue(s); original text retained. Review in the editor before retrying.",
+    "cancelling": "Cancelling… interrupting transcription",
+    "proofread": "Proofread",
+    "openFolder": "Show in folder",
+    "retry": "Retry",
+    "remove": "Remove",
+    "embeddedSubtitle": "Extracted from embedded subtitles",
+    "speakerDiarizationMetadataSaveFailed": "Speaker diarization finished, but its metadata could not be saved. Subtitle processing continued; check the logs and retry.",
+    "translationFailureWarning": "{{count}} subtitle(s) failed translation; review and retry in proofread",
+    "translationIncompletePipelinePaused": "{{count}} subtitle(s) failed translation; subsequent processing paused (please retry failed lines in proofread)",
+    "translationIncompleteForDubbing": "Translation incomplete, cannot dub (please retry failed lines in proofread)",
+    "translationIncompleteForCompose": "Translation incomplete, cannot compose video (please retry failed lines in proofread)",
+    "speechReviewing": "Reviewing speech",
+    "speechRecovered": "Recovered {{count}} passages",
+    "missedSpeechWarning": "{{count}} recognition ranges to review (highest level: {{level}}); open proofread to check",
+    "missedSpeechLevel": {
+      "low": "low",
+      "medium": "medium",
+      "high": "high"
+    },
+    "proofreadTxtUnsupported": "TXT files do not include timing, so they cannot be proofread here. Generate SRT/VTT/ASS for proofreading, then export plain text after proofreading.",
+    "proofreadTxtUnsupportedShort": "TXT not supported"
+  },
+  "waiting": "Waiting",
+  "interrupted": "Interrupted by app restart — retry to continue",
+  "completion": {
+    "title": "{{done}} files completed",
+    "sampleTitle": "Sample done — your first subtitle is ready!",
+    "sampleHint": "Open it in proofread, or head back to the launchpad to process your own files",
+    "backHome": "Back to launchpad",
+    "failed": "{{failed}} failed",
+    "goProofread": "Proofread",
+    "goMerge": "Burn into video",
+    "goDubbing": "Dub it",
+    "openFolder": "Open folder",
+    "retryFailed": "Retry failed",
+    "allFailedTitle": "All {{failed}} files failed",
+    "someFailedTitle": "{{failed}} file(s) failed",
+    "dismiss": "Dismiss"
+  },
+  "logs": {
+    "title": "Activity log (this task)",
+    "clear": "Clear",
+    "empty": "No logs yet"
+  },
+  "empty": {
+    "dragMedia": "You can also drop media files or folders anywhere on this page",
+    "dragMediaAndManuscript": "You can also drop media files and reference scripts (.txt/.md) or folders, or select both via 'Import'",
+    "dragSubtitle": "You can also drop subtitle files or folders anywhere on this page",
+    "mediaFormats": "Supports MP4 / MKV / MOV / MP3 / WAV and 24+ more video & audio formats",
+    "mediaAndManuscriptFormats": "Supports MP4 / MKV / MP3 & other media formats; can also import matching TXT / MD reference scripts for auto-alignment",
+    "subtitleFormats": "Supports SRT / VTT / ASS / SSA / LRC subtitles",
+    "step1": "Import files",
+    "step2": "Check the configuration",
+    "step2Desc": "Pick engine, model and languages in the config bar above; More settings is top right",
+    "step3": "Start the task",
+    "step3Desc": "Hit Start in the bottom-right corner to batch-process with live progress"
+  },
+  "import": "Import",
+  "clearList": "Clear list",
+  "taskCount": "{{count}} tasks",
+  "view": {
+    "list": "List view",
+    "grid": "Grid view"
+  },
+  "listCleared": "File list cleared",
+  "rowRemoved": "Removed “{{name}}”",
+  "modeSwitch": {
+    "confirmTitle": "Switch Task Mode",
+    "incompatibleDesc": "The current list contains files incompatible with the target mode. Switching will clear the list. Continue?",
+    "busyHint": "Cannot switch task mode while tasks are running",
+    "confirm": "Clear and switch",
+    "cancel": "Cancel",
+    "saveFailed": "Failed to save mode switch, please try again"
+  },
+  "meta": {
+    "etaMin": "~{{min}} min left",
+    "etaLessMin": "Almost done"
+  },
+  "presets": {
+    "layout": {
+      "label": "Delivery subtitle layout",
+      "original": "Keep original line breaks",
+      "twoLine": "Compact two lines (one per language)",
+      "width": "Target line width (CJK counts as 2)"
+    },
+    "language": {
+      "fillers": "AI correction filler policy",
+      "legacy": "Default correction",
+      "removeHesitations": "Remove empty hesitations",
+      "preserve": "Preserve emotional interjections",
+      "translation": "Translation style",
+      "neutral": "Standard translation",
+      "conversational": "Emotional dialogue (AI)"
+    },
+    "controls": {
+      "vadThreshold": "VAD threshold",
+      "vadMinSpeechDuration": "Minimum speech (ms)",
+      "vadMinSilenceDuration": "Minimum silence (ms)",
+      "vadMaxSpeechDuration": "Maximum speech (s, 0 = unlimited)",
+      "vadSpeechPad": "Speech padding (ms)",
+      "vadSamplesOverlap": "Sample overlap (s)",
+      "subtitleMaxDuration": "Maximum cue duration (s)",
+      "subtitleMaxGap": "Split at pause (s)",
+      "preserveSpeechPauses": "Preserve speech pauses"
+    },
+    "title": "Scenario Presets",
+    "adjusted": "Adjusted",
+    "footer": {
+      "adjusted": "Adjusted: {{groups}}. Switching scenario resets them.",
+      "restore": "Restore “{{name}}”",
+      "custom": "No longer matches any scenario. Pick one to reset.",
+      "groupSeparator": ", ",
+      "moreSettings": "More settings",
+      "expertSettings": "Expert settings"
+    },
+    "groups": {
+      "recognitionStrategy": "Recognition strategy",
+      "decoding": "Decoding",
+      "vadRepetition": "VAD & repetition",
+      "segmentLength": "Line length",
+      "segmentTuning": "Line-break tuning",
+      "speakerDiarization": "Speaker diarization",
+      "aiCorrection": "AI correction",
+      "fillerPolicy": "Filler words",
+      "translationStyle": "Translation style",
+      "subtitleLayout": "Subtitle layout"
+    },
+    "interview": {
+      "name": "Meeting / Podcast",
+      "scene": "Several people taking turns: meetings, interviews, podcasts",
+      "desc": "Short cues, local speaker clustering and original pauses; requires speaker models"
+    },
+    "lecture": {
+      "name": "Lecture / Tutorial",
+      "scene": "One speaker, dense content: courses, talks, tutorials",
+      "desc": "VAD, anti-repetition, glossary correction and fewer hesitations; requires AI refinement"
+    },
+    "movie": {
+      "name": "Movie / Vlog",
+      "scene": "Dialogue with emotion: films, series, vlogs",
+      "desc": "Compact two-line layout, natural pacing and emotion; translation requires AI"
+    },
+    "shortDrama": {
+      "name": "Short Drama / Shorts",
+      "scene": "Fast pace, short lines: short dramas, short videos",
+      "desc": "Compact two-line cues, pauses and emotion; translation requires AI"
+    },
+    "balanced": {
+      "name": "Balanced",
+      "scene": "When unsure, pick this: most everyday videos",
+      "desc": "Balances speed and segmentation stability without changing any extra setting"
+    },
+    "custom": {
+      "name": "Custom",
+      "desc": "Manual tuning was chosen in More settings › Expert, so it no longer matches any scenario"
+    }
+  },
+  "configLoad": {
+    "loading": "Loading task configuration…",
+    "failed": "Task configuration could not be loaded. Editing and running are unavailable.",
+    "repair": "Check read access to the configuration directory and the storage device connection, then retry."
+  },
+  "speechReview": {
+    "title": "Automatic speech review",
+    "description": "These changes were added after two local decodes agreed. Listen again during proofreading to confirm the wording.",
+    "before": "Before: ",
+    "after": "After: ",
+    "empty": "(no text)",
+    "retimed": "Adjusted timing for {{count}} segments",
+    "original": "Show original subtitle backup",
+    "openFailed": "Could not open the backup location",
+    "unavailable": "Review unavailable",
+    "unavailableDetail": "The first recognition result was preserved. Check suspected omissions during proofreading.",
+    "timingDescription": "Timing was adjusted where the words matched the original. Listen during proofreading or inspect the original subtitle backup."
+  },
+  "activity": {
+    "phase": {
+      "idle": "Waiting to start",
+      "checking": "Checking transcription and engine readiness",
+      "queued": "Queued for processing",
+      "preparing": "Preparing transcription",
+      "loadingModel": "Loading speech model",
+      "readingAudio": "Reading audio",
+      "recognizing": "Transcribing",
+      "requesting": "Waiting for service or command",
+      "reviewing": "Reviewing speech",
+      "segmenting": "AI segmentation",
+      "correcting": "AI correction",
+      "validating": "Validating segmentation",
+      "aligning": "Aligning timestamps",
+      "interval": "Waiting for configured request interval",
+      "retrying": "Requesting again",
+      "organizing": "Preparing subtitles",
+      "saving": "Saving subtitles",
+      "translating": "Translating subtitles",
+      "repairing": "Repairing unverified translations"
+    },
+    "count": {
+      "batches": "Processed {{completed}}/{{total}} batches",
+      "cues": "Processed {{completed}}/{{total}} cues",
+      "chunks": "Processed {{completed}}/{{total}} segments"
+    },
+    "cancelling": "Cancelling; waiting for execution to stop",
+    "audioPosition": "Recognized through {{position}}{{total}}",
+    "activeBatches": "{{count}} batches active",
+    "elapsed": "Elapsed: {{seconds}}s",
+    "requestElapsed": "Oldest request waiting: {{seconds}}s",
+    "segmentElapsed": "Current speech segment: {{seconds}}s",
+    "noResponse": "This request has not returned",
+    "noUpdate": "No new processing progress received",
+    "coremlFirstRun": "First CoreML run for this model; system preparation may take a while.",
+    "sourceSaved": "Transcription saved; optimizing subtitles.",
+    "details": "Processing details",
+    "batch": "Batch {{index}}",
+    "segment": "Segment {{index}}",
+    "waitUntil": "Request starts in {{seconds}}s",
+    "validationRetry": "Validation failed; feedback retry {{retry}}/{{max}}",
+    "requestRetry": "Request failed; retry {{retry}}/{{max}}",
+    "segmentationSummary": "Segmentation processed: {{accepted}} AI batches, {{fallback}} rule-based batches",
+    "correctionSummary": "{{count}} corrections failed validation; previous text retained",
+    "saveFailed": "Optimized result was not saved; input subtitles retained.",
+    "fallbackWarning": "Some or all AI segmentation fell back to rule-based segmentation.",
+    "preparingRefine": "Preparing subtitle refinement",
+    "waitingAi": "Waiting for AI response",
+    "translation": {
+      "preparing": "Preparing translation",
+      "requesting": "Waiting for translation service",
+      "validating": "Validating translations",
+      "saving": "Writing translated subtitles",
+      "received": "Received {{completed}}/{{total}} batches",
+      "saved": "Saved {{count}} batches"
+    },
+    "status": {
+      "idle": "Waiting to start",
+      "queued": "Queued for processing",
+      "running": "In progress: {{stage}}",
+      "gate": "Awaiting review: {{stage}}",
+      "done": "Completed",
+      "cancelled": "Cancelled",
+      "cancelling": "Cancelling; waiting for execution to stop",
+      "error": "Failed",
+      "interrupted": "Interrupted; waiting to retry",
+      "paused": "Paused; waiting to resume"
+    }
+  },
+  "runs": {
+    "current": "Current run",
+    "history": "Run history",
+    "editNext": "Edit next run",
+    "retry": "Retry failed stages",
+    "readOnly": "Historical result (read only)",
+    "configuration": "Execution configuration",
+    "lockedHint": "Configuration and files are locked for this run. Pausing releases processing resources after the current stage.",
+    "draftHint": "Editing the next-run draft. Starting reevaluates every file and reuses valid unchanged stage results.",
+    "resultHint": "This run’s results and configuration are preserved. Edit the next-run draft or start again with the same configuration. Previous manual edits are not inherited.",
+    "stages": {
+      "prepareInput": "Verify input",
+      "extractAudio": "Extract audio",
+      "extractSubtitle": "Acquire subtitles",
+      "refineSubtitle": "Refine subtitles",
+      "manuscriptMatch": "Match manuscript",
+      "normalizeSubtitle": "Normalize subtitles",
+      "summarizeEpisode": "Summarize",
+      "translateSubtitle": "Translate",
+      "speakerDiarization": "Identify speakers",
+      "annotateSpeakers": "Annotate speakers",
+      "prepareProofread": "Prepare review",
+      "exportSubtitle": "Export subtitles",
+      "subtitleReview": "Subtitle review",
+      "dubbing": "Dubbing",
+      "dubbingTrack": "Build audio track",
+      "dubbingReview": "Dubbing review",
+      "composeVideo": "Compose video"
+    },
+    "status": {
+      "preparing": "Preparing",
+      "queued": "Queued",
+      "running": "Running",
+      "pausing": "Pausing after this stage",
+      "paused": "Paused",
+      "waiting_review": "Waiting for review",
+      "cancelling": "Cancelling",
+      "cancelled": "Cancelled",
+      "succeeded": "Completed",
+      "failed": "Failed",
+      "interrupted": "Interrupted"
+    },
+    "outcome": {
+      "executed": "Executed",
+      "reused": "Reused",
+      "not_applicable": "Not applicable",
+      "degraded": "Completed with warnings",
+      "pending": "Pending",
+      "running": "Running",
+      "succeeded": "Completed",
+      "failed": "Failed",
+      "interrupted": "Interrupted",
+      "waiting_review": "Awaiting review",
+      "cancelled": "Cancelled"
+    },
+    "legacyHint": "Legacy run: some effective configuration is unavailable. Current defaults have not been substituted for historical settings."
+  },
+  "processing": {
+    "processAgain": "Process again",
+    "configLocked": "Settings are locked while processing. Cancel to change settings and start again.",
+    "adjustAndRepeat": "Adjust settings and process again. Unchanged steps are reused automatically."
+  },
+  "stageSettings": {
+    "label": "Processing settings",
+    "subtitle": "Subtitles",
+    "subtitleTranslate": "Subtitles & translation",
+    "dubbing": "Dubbing",
+    "compose": "Video composition",
+    "review": "Workflow",
+    "automatic": "Continue automatically",
+    "savedValue": "Saved selection",
+    "choose": "Choose",
+    "dubbingUnavailable": "The saved engine and voice are currently unavailable. Check the service settings or choose another voice.",
+    "styleSnapshot": "This task uses its saved subtitle style. Select a style to update it.",
+    "composeOptionsUnavailable": "Some composition options could not be loaded. Task settings were preserved. Reopen the page to retry."
+  }
+}

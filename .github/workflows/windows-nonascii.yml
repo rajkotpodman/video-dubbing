@@ -1,0 +1,171 @@
+name: Windows non-ASCII paths
+
+# Under Chinese Windows usernames, the default install directory, userData, and %TEMP% all contain Chinese characters. Native libraries (sherpa-onnx,
+# whisper.cpp audio decoding) open files using narrow-character APIs and cannot open these paths under non-UTF-8 code pages:
+#   - sherpa VAD fails to create and only prints `vad is nullptr` to stderr without throwing, yielding 0 speech segments;
+#   - sherpa writeWave only returns false on failure;
+#   - when whisper cannot read the audio, the Promise still resolves, just with no segments.
+# ci.yml only runs on Ubuntu and cannot cover Windows-only issues.
+# Here on windows-latest, we use a directory containing Chinese characters to do two things:
+#   1. probe: reproduce the native library limitations above (report only, proving the defect exists on this machine so fix verification is meaningful);
+#   2. verify: assert the app's workarounds work (staging bundled models to an ASCII dir, JS wav read/write in worker,
+#      PCM buffer input for whisper, turning silent failures into errors), and run engine unit tests on Windows.
+# The runner's ANSI code page is usually 1252 rather than 936 on Chinese Windows, yet falls into the same failure class ("narrow-character API cannot open paths with Chinese characters");
+# the script prints the actual ACP.
+# Only triggers when relevant files change so other PRs are not slowed down. Uses no secrets and publishes no artifacts.
+on:
+  pull_request:
+    paths:
+      - 'main/helpers/sherpaOnnx/**'
+      - 'main/helpers/engines/whisperAudioInput.ts'
+      - 'main/helpers/engines/builtinEngine.ts'
+      - 'main/helpers/addonLoader.ts'
+      - 'main/helpers/audioProcessor.ts'
+      - 'main/helpers/crash/utilityHost.ts'
+      - 'extraResources/sherpa/worker/**'
+      - 'extraResources/sherpa/vad/**'
+      - 'extraResources/sherpa/denoise/**'
+      - 'extraResources/sherpa/vendor/**'
+      - 'scripts/windows-nonascii/**'
+      - 'scripts/fetch-sherpa-native.mjs'
+      - 'scripts/fetch-whisper-addon.mjs'
+      - 'scripts/test-engine-units.ts'
+      - 'scripts/test-wav-io.cjs'
+      - 'scripts/test-sherpa-worker.cjs'
+      - 'scripts/test-sherpa-runtime-failures.cjs'
+      - '.github/workflows/windows-nonascii.yml'
+  push:
+    branches:
+      - main
+      - 'fix/windows-nonascii-*'
+    paths:
+      - 'main/helpers/sherpaOnnx/**'
+      - 'main/helpers/engines/whisperAudioInput.ts'
+      - 'main/helpers/engines/builtinEngine.ts'
+      - 'main/helpers/addonLoader.ts'
+      - 'main/helpers/audioProcessor.ts'
+      - 'main/helpers/crash/utilityHost.ts'
+      - 'extraResources/sherpa/worker/**'
+      - 'extraResources/sherpa/vad/**'
+      - 'extraResources/sherpa/denoise/**'
+      - 'extraResources/sherpa/vendor/**'
+      - 'scripts/windows-nonascii/**'
+      - 'scripts/fetch-sherpa-native.mjs'
+      - 'scripts/fetch-whisper-addon.mjs'
+      - 'scripts/test-engine-units.ts'
+      - 'scripts/test-wav-io.cjs'
+      - 'scripts/test-sherpa-worker.cjs'
+      - 'scripts/test-sherpa-runtime-failures.cjs'
+      - '.github/workflows/windows-nonascii.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-nonascii-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    name: Engine unit tests on Windows
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out Git repository
+        uses: actions/checkout@v4
+
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.14.0
+          cache: yarn
+
+      # Electron binary and native libraries are not needed: skip postinstall
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile --ignore-scripts
+
+      # Path handling, staging, wav I/O, PCM input adaptation, and silent-failure-to-error conversion all run with Windows semantics.
+      # Unit tests load modules like funasrModelCatalog, which (along with electron-store) call `require('electron')` at module top level;
+      # after skipping postinstall, the electron package has no path.txt, so require would throw
+      # "Electron failed to install correctly". ELECTRON_OVERRIDE_DIST_PATH makes it return a path string just like on a dev machine
+      # (unit tests do not use Electron APIs).
+      - name: Unit tests (engines)
+        env:
+          ELECTRON_OVERRIDE_DIST_PATH: ${{ runner.temp }}
+        run: yarn test:engines
+
+  sherpa:
+    name: sherpa-onnx with a non-ASCII path
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out Git repository
+        uses: actions/checkout@v4
+
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.14.0
+          cache: yarn
+
+      # Skip postinstall: Electron binary is not needed, and native libraries are fetched separately by the script below
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile --ignore-scripts
+
+      - name: Fetch sherpa-onnx native libraries
+        run: node scripts/fetch-sherpa-native.mjs
+
+      # Report only: native library genuinely fails to open files under paths containing Chinese characters
+      - name: Probe sherpa-onnx (native limitation)
+        run: node scripts/windows-nonascii/probe-sherpa.mjs
+
+      - name: Verify the sherpa-onnx fixes
+        run: node scripts/windows-nonascii/verify-sherpa.mjs
+
+  whisper:
+    name: whisper.cpp addon with a non-ASCII path
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out Git repository
+        uses: actions/checkout@v4
+
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.14.0
+          cache: yarn
+
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile --ignore-scripts
+
+      - name: Fetch whisper.cpp addon
+        run: node scripts/fetch-whisper-addon.mjs
+
+      - name: Download ggml-tiny model
+        run: |
+          curl -fL --retry 5 --retry-delay 5 --retry-all-errors \
+            -o "$RUNNER_TEMP/ggml-tiny.bin" \
+            https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.bin
+          ls -l "$RUNNER_TEMP/ggml-tiny.bin"
+
+      # Report only: addon cannot read files under audio paths containing Chinese characters
+      - name: Probe whisper.cpp addon (native limitation)
+        env:
+          WHISPER_MODEL: ${{ runner.temp }}\ggml-tiny.bin
+        run: node scripts/windows-nonascii/probe-whisper.mjs
+
+      - name: Verify the whisper.cpp fix
+        env:
+          WHISPER_MODEL: ${{ runner.temp }}\ggml-tiny.bin
+        run: node scripts/windows-nonascii/verify-whisper.mjs

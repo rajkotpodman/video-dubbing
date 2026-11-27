@@ -1,0 +1,153 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: App checks (i18n / unit tests / build)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out Git repository
+        uses: actions/checkout@v4
+
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          # @testing-library/jest-dom requires Node >=22.
+          node-version: 22.14.0
+          cache: yarn
+
+      # When CI=true, postinstall's ensure-native automatically skips downloading native dependencies;
+      # yarn build (--no-pack) does not depend on addon.node / sherpa native libraries, so no fetch is needed.
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile
+
+      - name: Check i18n key parity
+        run: yarn check:i18n
+
+      - name: Typecheck renderer and main process
+        run: yarn typecheck
+
+      - name: Tests (parameter UI and durable saves)
+        run: |
+          yarn test:renderer
+          yarn test:parameter-persistence
+
+      - name: Install fonts for subtitle rendering tests
+        run: sudo apt-get update && sudo apt-get install -y fonts-dejavu-core fonts-noto-cjk
+
+      - name: Tests (Pro baseline and workflow reliability)
+        run: yarn test:pro-baseline
+
+      - name: Unit tests (engines)
+        run: yarn test:engines
+
+      # GPU enumeration and stdin pipe EPIPE protection; see windows-gpu.yml for real Windows machine verification
+      - name: Unit tests (GPU enumeration and stdin EPIPE hardening)
+        run: yarn test:gpu-enumeration
+
+      - name: Tests (closed stdout and stderr pipes)
+        run: yarn test:stdio
+
+      - name: Tests (verified addon installation and provenance)
+        run: yarn test:addon-installation
+
+      - name: Tests (local speech review and warning persistence)
+        run: |
+          yarn test:speech-review
+          yarn test:missed-speech
+
+      - name: Unit tests (AI response parser)
+        run: yarn test:translate-parser
+
+      - name: Unit tests (multi-format subtitle output)
+        run: yarn test:subtitle-output
+
+      - name: Unit tests (glossary)
+        run: yarn test:glossary
+
+      - name: Unit tests (structured output fallback)
+        run: yarn test:structured-output
+
+      - name: Tests (custom parameter editing and requests)
+        run: yarn test:custom-parameters
+
+      - name: Unit tests (translation cancel)
+        run: yarn test:translation-cancel
+
+      - name: Integration tests (translation proxy and failure reporting)
+        run: yarn test:translation-proxy
+
+      - name: Integration tests (translation results)
+        run: yarn test:untranslated-flow
+
+      - name: Tests (provider connection test UI flow)
+        run: yarn test:provider-test-flow
+
+      - name: Unit tests (free translators)
+        run: yarn test:free-translators
+
+      - name: Unit tests (Qwen-MT)
+        run: yarn test:qwen-mt
+
+      # The dubbing feature and test:dubbing script were introduced on the 3.4.0 dev branch and are not yet merged into main;
+      # use --if-present so the script only runs when present, avoiding permanently failing main due to referencing an unmerged script;
+      # once the dubbing branch is merged, this step takes effect automatically without modifying the workflow.
+      - name: Unit tests (dubbing)
+        run: npm run test:dubbing --if-present
+
+      - name: Unit tests (Xiaomi MiMo audio)
+        run: yarn test:mimo-audio
+
+      - name: Unit tests (voice clone and number normalization)
+        run: yarn test:voice-clone
+
+      # Pure-logic unit tests for crash diagnostics; see crash-diagnostics.yml for native crash verification on real machines
+      - name: Unit tests (crash diagnostics)
+        run: yarn test:crash
+
+      # After signing the Windows installer, latest.yml's sha512 must be recalculated (see release.yml);
+      # a wrong checksum breaks auto-update verification for all Windows users, so guard this logic separately
+      - name: Unit tests (release checksum refresh)
+        run: yarn test:release-checksum
+
+      - name: Compile application (renderer + main)
+        run: yarn build
+
+      # The guard against black screen during Windows composition preview relies on a webpack rule injecting JASSUB's Worker;
+      # if the rule stops matching, the build won't fail and unit tests won't catch it, so verify it is still in the build output.
+      # For runtime behavior e2e tests, see scripts/e2e/compose-sync-canvas.mjs
+      - name: Check the JASSUB worker guard is in the build output
+        run: yarn check:jassub-guard
+
+  docs:
+    name: Docs build (Docusaurus)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out Git repository
+        uses: actions/checkout@v4
+
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20.14.0
+          cache: yarn
+          cache-dependency-path: docs/yarn.lock
+
+      - name: Install docs dependencies
+        working-directory: docs
+        run: yarn install --frozen-lockfile
+
+      - name: Build docs site
+        working-directory: docs
+        run: yarn build

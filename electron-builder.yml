@@ -1,0 +1,140 @@
+appId: com.videodubbing.app
+productName: Video Dubbing
+copyright: Copyright © 2026 Video Dubbing
+directories:
+  output: dist
+  buildResources: resources
+extraResources:
+  - from: ./extraResources/diagnostics/
+    to: ./extraResources/diagnostics/
+    filter: ['*.cjs']
+  - from: app/automation
+    to: automation
+    filter:
+      - '**/*'
+      # Source maps are not read at runtime (no source-map-support / --enable-source-maps)
+      - '!**/*.map'
+files:
+  - from: .
+    filter:
+      - package.json
+      - app
+      # ---- None of the files below are loaded at runtime; excluding them does not affect functionality ----
+      # Same for source maps (background / preload)
+      - '!app/{background,preload}.js.map'
+      # After packaging, app/automation is only read from extraResources (Resources/automation):
+      # main/automation/mcpSetup.ts reads process.resourcesPath/automation when app.isPackaged is true;
+      # app/automation inside asar is only used in dev mode, so the copy inside asar (including cli.cjs.map) is redundant.
+      # On macOS / Linux, electron-builder implicitly excludes it due to the extraResources filter above,
+      # whereas on Windows that implicit exclusion does not apply; exclude it explicitly here for cross-platform consistency
+      - '!app/automation{,/**/*}'
+      # tinyld: code only uses `import 'tinyld'` (require condition => dist/tinyld.normal.node.js),
+      # so heavy / light / browser builds, playground, integration tests, and screenshots are never loaded
+      - '!node_modules/tinyld/{playground,tests-integration}{,/**/*}'
+      - '!node_modules/tinyld/dist/tinyld.heavy.*'
+      - '!node_modules/tinyld/dist/tinyld.light.*'
+      - '!node_modules/tinyld/dist/*.browser.js'
+      - '!node_modules/tinyld/*.png'
+      # fluent-ffmpeg: only lib/ and entry points are needed; coverage reports / docs / tool scripts / legacy code are unused
+      - '!node_modules/fluent-ffmpeg/{coverage,doc,tools,OLD}{,/**/*}'
+publish:
+  - provider: github
+generateUpdatesFilesForAllChannels: true
+electronUpdaterCompatibility: '>=2.16'
+mac:
+  target:
+    - zip
+    - dmg
+  artifactName: 'Video-Dubbing_Mac_${version}_${arch}.${ext}'
+  extendInfo:
+    # Microphone recording entry for the voice cloning wizard (missing this description causes macOS to silently deny audio capture)
+    NSMicrophoneUsageDescription: 'Video Dubbing needs microphone access to record your voice for voice cloning.'
+  publish:
+    - provider: github
+      channel: latest
+  extraResources:
+    - from: ./extraResources/python-review/
+      to: ./extraResources/python-review/
+      filter: ['*.py']
+    - from: ./extraResources/addons/
+      to: ./extraResources/addons/
+      filter:
+        - '**/*'
+    - from: ./extraResources/ggml-silero-v6.2.0.bin
+      to: ./extraResources/ggml-silero-v6.2.0.bin
+    - from: ./extraResources/sample-onboarding.mp3
+      to: ./extraResources/sample-onboarding.mp3
+    - from: ./extraResources/sherpa/
+      to: ./extraResources/sherpa/
+      filter:
+        - '**/*'
+        # Unversioned libonnxruntime.dylib and libonnxruntime.<ver>.dylib are two copies of the same library
+        # (byte-for-byte identical after stripping the ad-hoc signature, with the same install name).
+        # sherpa-onnx.node / libsherpa-onnx-{c,cxx}-api all link against @loader_path/libonnxruntime.<ver>.dylib,
+        # and there is no logic loading the unversioned name, so keeping only the versioned copy is sufficient
+        - '!**/libonnxruntime.dylib'
+win:
+  target:
+    - nsis
+  extraResources:
+    - from: ./extraResources/python-review/
+      to: ./extraResources/python-review/
+      filter: ['*.py']
+    - from: ./extraResources/addons/
+      to: ./extraResources/addons/
+      filter:
+        - '**/*'
+    - from: ./extraResources/ggml-silero-v6.2.0.bin
+      to: ./extraResources/ggml-silero-v6.2.0.bin
+    - from: ./extraResources/sample-onboarding.mp3
+      to: ./extraResources/sample-onboarding.mp3
+    - from: ./extraResources/sherpa/
+      to: ./extraResources/sherpa/
+      filter:
+        - '**/*'
+  requestedExecutionLevel: asInvoker
+  artifactName: 'Video-Dubbing_Windows_${version}_${arch}.${ext}'
+  publish:
+    - provider: github
+      channel: latest
+linux:
+  target:
+    - AppImage
+    # - tar.gz
+    - deb
+  category: AudioVideo
+  artifactName: 'Video-Dubbing_Linux_${version}_${arch}.${ext}'
+  publish:
+    - provider: github
+      channel: latest
+  extraResources:
+    - from: ./extraResources/python-review/
+      to: ./extraResources/python-review/
+      filter: ['*.py']
+    - from: ./extraResources/addons/
+      to: ./extraResources/addons/
+      filter:
+        - '**/*'
+    - from: ./extraResources/ggml-silero-v6.2.0.bin
+      to: ./extraResources/ggml-silero-v6.2.0.bin
+    - from: ./extraResources/sample-onboarding.mp3
+      to: ./extraResources/sample-onboarding.mp3
+    - from: ./extraResources/sherpa/
+      to: ./extraResources/sherpa/
+      filter:
+        - '**/*'
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  deleteAppDataOnUninstall: true
+  differentialPackage: false
+asarUnpack:
+  - 'node_modules/ffmpeg-static/bin/${os}/${arch}/ffmpeg'
+  - 'node_modules/ffmpeg-static/index.js'
+  - 'node_modules/ffmpeg-static/package.json'
+  - 'node_modules/ffmpeg-static/ffmpeg'
+  - 'node_modules/ffmpeg-static/ffmpeg.exe'
+  - 'node_modules/ffmpeg-static/ffmpeg.macos'
+  - 'node_modules/ffmpeg-static/ffmpeg.linux'
+  - 'node_modules/ffmpeg-static/ffmpeg.win32'
