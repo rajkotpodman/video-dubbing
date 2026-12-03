@@ -67,7 +67,7 @@ async function main() {
   assert.equal(published, path.join(root, 'result_2.mkv'));
   assert.equal(progress.some(event => event.hwFallback), true, 'injected unavailable encoder takes actual CPU retry');
   assert.equal(
-    logs.some(entry => entry.level === 'warning' && /Automatic switching CPU Encoding retry: ffmpeg exited with code 1: .*Unknown encoder 'smartsub_injected_unavailable_encoder'/s.test(entry.message)),
+    logs.some(entry => entry.level === 'warning' && /Hardware encoding \(.*\) failed, retrying with CPU encoding: ffmpeg exited with code 1: .*Unknown encoder 'smartsub_injected_unavailable_encoder'/s.test(entry.message)),
     true,
     'the hardware-fallback warning names the real reason instead of an empty "exited with code 1: "',
   );

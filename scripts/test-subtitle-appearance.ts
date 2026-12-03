@@ -258,10 +258,20 @@ async function main() {
       ...preset.style,
       fontName: resolveBurnFontName(preset.style.fontName, true),
     };
+    const presetText = preset.style.highlightTerms?.length
+      ? preset.style.highlightTerms[0]
+      : text;
+    const presetBase = buildAssDocument(
+      [{ startMs: 0, endMs: 1000, text: presetText }],
+      style,
+    );
     for (const native of [false, true]) {
       const content = native
-        ? styleAssDocument(base, presetStyle)
-        : buildAssDocument([{ startMs: 0, endMs: 1000, text }], presetStyle);
+        ? styleAssDocument(presetBase, presetStyle)
+        : buildAssDocument(
+            [{ startMs: 0, endMs: 1000, text: presetText }],
+            presetStyle,
+          );
       cases.push([
         `${preset.id}-${native ? 'ass' : 'srt'}`,
         content,
