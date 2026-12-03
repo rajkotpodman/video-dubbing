@@ -23,7 +23,7 @@ import { resolveModelDownloadUrl } from 'lib/resolveModelDownloadUrl';
 
 type QwenModelId = 'qwen3-asr-0.6b' | 'qwen3-asr-1.7b';
 
-/** qwen Model download source（with main process QwenModelSource consistent）：Domestic priority ModelScope。 */
+/** qwen Model download source (with main process QwenModelSource consistent): Domestic priority ModelScope. */
 type QwenModelSource = 'modelscope' | 'ghproxy' | 'github';
 const QWEN_MODEL_SOURCES: QwenModelSource[] = [
   'modelscope',
@@ -33,7 +33,7 @@ const QWEN_MODEL_SOURCES: QwenModelSource[] = [
 const QWEN_MODEL_IDS: QwenModelId[] = ['qwen3-asr-0.6b', 'qwen3-asr-1.7b'];
 const QWEN_FALLBACK_SOURCES: Record<QwenModelId, QwenModelSource[]> = {
   'qwen3-asr-0.6b': QWEN_MODEL_SOURCES,
-  // sherpa-onnx Not released yet 1.7B of GitHub release whole pack。
+  // sherpa-onnx Not released yet 1.7B of GitHub release whole pack.
   'qwen3-asr-1.7b': ['modelscope'],
 };
 const QWEN_SOURCE_STORAGE_KEY = 'qwenModelDownloadSource';
@@ -134,7 +134,7 @@ const QwenModelSection: React.FC<{ onUpdate?: () => void }> = ({
     return supported.includes(source) ? source : supported[0];
   };
 
-  // Download source at「When clicking download」Select within the bubble（Unified with each engine）。
+  // Download source at "When clicking download" Select within the bubble (Unified with each engine).
   const sourceConfigFor = (id: QwenModelId): DownloadSourceConfig => {
     const sources = supportedSources(id);
     const selected = effectiveSource(id);

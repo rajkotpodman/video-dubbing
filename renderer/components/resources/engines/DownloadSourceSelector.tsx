@@ -16,8 +16,8 @@ interface DownloadSourceSelectorProps<T extends string = string> {
 }
 
 /**
- * unified「Download source」selector：Button group shape + Accessibility radiogroup Semantics。
- * Each engine/The download source selection of the model shares this component.，Ensure vision、interaction、Consistent accessibility。
+ * unified "Download source" selector: Button group shape + Accessibility radiogroup Semantics.
+ * Each engine/The download source selection of the model shares this component., Ensure vision, interaction, Consistent accessibility.
  */
 function DownloadSourceSelector<T extends string = string>({
   label,

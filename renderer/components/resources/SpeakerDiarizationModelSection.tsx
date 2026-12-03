@@ -61,7 +61,7 @@ const SpeakerDiarizationModelSection: React.FC<{
       );
       if (result?.success) setStatus(result as Status);
     } catch {
-      // Keep last state；The rest of the model panels on the resource page adopt the same downgrade strategy.。
+      // Keep last state; The rest of the model panels on the resource page adopt the same downgrade strategy..
     }
   }, []);
 

@@ -35,29 +35,29 @@ import {
 } from '../../../../../types/asrProvider';
 
 interface CloudProviderPanelProps {
-  /** The selected cloud item in the left column（Brand singleton / Default slot / Custom instance / Orphan type）。 */
+  /** The selected cloud item in the left column (Brand singleton / Default slot / Custom instance / Orphan type). */
   view: CloudEngineView;
-  /** Update instance fields（debounce persistence，see useAsrProviders）。 */
+  /** Update instance fields (debounce persistence, see useAsrProviders). */
   onUpdateField: (
     id: string,
     key: string,
     value: string | number | boolean,
   ) => void;
-  /** Lazy materialization example（Default slot zone presetId mark），Return new instance id。 */
+  /** Lazy materialization example (Default slot zone presetId mark), Return new instance id. */
   onMaterialize: (typeId: string, presetId?: string) => string | null;
-  /** Delete instance（Selected view converged by parent after custom entry is deleted）。 */
+  /** Delete instance (Selected view converged by parent after custom entry is deleted). */
   onRemove: (id: string) => void;
   drafts?: ProviderTextDrafts<AsrProvider>;
 }
 
 /**
- * Right column configuration panel for a single cloud entry（redesign-engine-panel-layout，Plan Y）：
- * one item = a form，Zero instance management concept。
- * - Brand singleton / Default slot：Direct form display，Editing a lazy materialized unique instance for the first time（Default slot
- *   presetId mark）；「clear configuration」（With confirmation）Erase credentials and return to unconfigured，Entries reserved。
- * - Custom instance：Direct form display + Can be renamed；「Delete」（With confirmation）Remove entire entry。
- * - Orphan type（Type is offline）：List of instance names only + Delete。
- * Field rendering / Model entry / Test connections inherit existing logic。
+ * Right column configuration panel for a single cloud entry (redesign-engine-panel-layout, Plan Y):
+ * one item = a form, Zero instance management concept.
+ * - Brand singleton / Default slot: Direct form display, Editing a lazy materialized unique instance for the first time (Default slot
+ *   presetId mark); "clear configuration" (With confirmation) Erase credentials and return to unconfigured, Entries reserved.
+ * - Custom instance: Direct form display + Can be renamed; "Delete" (With confirmation) Remove entire entry.
+ * - Orphan type (Type is offline): List of instance names only + Delete.
+ * Field rendering / Model entry / Test connections inherit existing logic.
  */
 const CloudProviderPanel: React.FC<CloudProviderPanelProps> = ({
   view,
@@ -71,7 +71,7 @@ const CloudProviderPanel: React.FC<CloudProviderPanelProps> = ({
 
   const { type, kind, preset, instance } = view;
 
-  // Free model label entry「Entering」draft（Enter/delimiter submitted as label，Avoid hand spelling of commas）。
+  // Free model label entry "Entering" draft (Enter/delimiter submitted as label, Avoid hand spelling of commas).
   const [localModelDraft, setLocalModelDraft] = useState('');
   const draftKey = `${view.viewId}:models`;
   const modelDraft = drafts ? drafts.getDraft(draftKey) : localModelDraft;
@@ -97,22 +97,22 @@ const CloudProviderPanel: React.FC<CloudProviderPanelProps> = ({
     };
   }, [operationIdentity]);
 
-  // Reset local interaction state when switching items。
+  // Reset local interaction state when switching items.
   useEffect(() => {
     setLocalModelDraft('');
     setTestResult(null);
     setClearConfirmOpen(false);
   }, [view.viewId]);
 
-  /** The default value displayed when the form is not materialized（typedefault + Default pre-filled）。 */
+  /** The default value displayed when the form is not materialized (typedefault + Default pre-filled). */
   const defaults = useMemo(
     () => buildInstanceFromPreset(type, preset),
     [type, preset],
   );
 
   /**
-   * Field writing unified entrance：Lazy materialization first if there is no instance（Default slot zone presetId）Apply again this time
-   * Edit——「Open the panel without leaving the library，It’s only when you start writing that you drop it into the library」。
+   * Field writing unified entrance: Lazy materialization first if there is no instance (Default slot zone presetId) Apply again this time
+   * Edit——"Open the panel without leaving the library, It’s only when you start writing that you drop it into the library".
    */
   const handleField = (key: string, value: string | number | boolean) => {
     if (instance) {
@@ -129,12 +129,12 @@ const CloudProviderPanel: React.FC<CloudProviderPanelProps> = ({
     const identity = identityRef.current;
     const current = () =>
       token === operationEpoch.current && identity === identityRef.current;
-    // Unmaterialized items are self-tested using temporary instances with default values.（Credentials are empty → Return needsConfig Tips）。
+    // Unmaterialized items are self-tested using temporary instances with default values. (Credentials are empty → Return needsConfig Tips).
     const target = instance ?? defaults;
     setTesting(true);
     setTestResult(null);
     try {
-      // Connectivity self-test runs in the main process（Avoid rendering process CORS），Select authentication endpoint according to service provider type。
+      // Connectivity self-test runs in the main process (Avoid rendering process CORS), Select authentication endpoint according to service provider type.
       const res = (await window?.ipc?.invoke('testAsrProvider', target)) as {
         ok?: boolean;
         status?: number;
@@ -148,7 +148,7 @@ const CloudProviderPanel: React.FC<CloudProviderPanelProps> = ({
         setTestResult({ ok: true, message: t('cloudAsr.testSuccess') });
         toast.success(t('cloudAsr.testSuccess'));
       } else {
-        // Show the server first detail（Such as「missing speech_to_text Permissions」），Otherwise, fallback status code/Universal copywriting。
+        // Show the server first detail (Such as "missing speech_to_text Permissions"), Otherwise, fallback status code/Universal copywriting.
         const base = res?.status
           ? t('cloudAsr.testFailedStatus', { status: res.status })
           : t('cloudAsr.testFailed');
@@ -169,7 +169,7 @@ const CloudProviderPanel: React.FC<CloudProviderPanelProps> = ({
     }
   };
 
-  /** Current model list：Default value when not materialized（Contains preset pre-filled）show。 */
+  /** Current model list: Default value when not materialized (Contains preset pre-filled) show. */
   const currentModels = (): string[] => parseAsrModels(instance ?? defaults);
 
   const writeModels = (models: string[]) => {
@@ -187,7 +187,7 @@ const CloudProviderPanel: React.FC<CloudProviderPanelProps> = ({
       const models = Array.from(
         new Set([
           ...parseAsrModels(provider),
-          ...raw.split(/[,，、;；\s]+/).filter(Boolean),
+          ...raw.split(/[,;\\s]+/).filter(Boolean),
         ]),
       );
       const updated = {
@@ -201,7 +201,7 @@ const CloudProviderPanel: React.FC<CloudProviderPanelProps> = ({
     });
   };
 
-  /** Split the draft into tags according to delimiters and merge them into the list（Remove the empty and heavy），for carriage return/delimiter/out of focus submission。 */
+  /** Split the draft into tags according to delimiters and merge them into the list (Remove the empty and heavy), for carriage return/delimiter/out of focus submission. */
   const commitModelDraft = (raw: string) => {
     if (drafts) {
       setModelDraft(raw);
@@ -210,7 +210,7 @@ const CloudProviderPanel: React.FC<CloudProviderPanelProps> = ({
     }
     const current = currentModels();
     const pieces = raw
-      .split(/[,，、;；\s]+/)
+      .split(/[,,,;;\s]+/)
       .map((m) => m.trim())
       .filter(Boolean)
       .filter((m) => !current.includes(m));
@@ -219,10 +219,10 @@ const CloudProviderPanel: React.FC<CloudProviderPanelProps> = ({
   };
 
   /**
-   * Model list entry（The data still contains standard comma strings，Only enter interactive structures）：
-   * - single option：fixed model，Read-only display cannot be changed（like a volcano bigmodel）；
-   * - Much options：checkbox label（Such as Deepgram nova-2/nova-3），no free text；
-   * - None options（OpenAI Compatible）：Tag entry，Enter/delimiter into label——Put an end to half/Full-width comma spelled by hand。
+   * Model list entry (The data still contains standard comma strings, Only enter interactive structures):
+   * - single option: fixed model, Read-only display cannot be changed (like a volcano bigmodel);
+   * - Much options: checkbox label (Such as Deepgram nova-2/nova-3), no free text;
+   * - None options (OpenAI Compatible): Tag entry, Enter/delimiter into label——Put an end to half/Full-width comma spelled by hand.
    */
   const renderModelsField = (field: AsrProviderField) => {
     const models = currentModels();
@@ -237,7 +237,7 @@ const CloudProviderPanel: React.FC<CloudProviderPanelProps> = ({
     }
 
     if (options.length > 1) {
-      // Not in the historical stock options of id Still showing（Can uncheck cleanup）。
+      // Not in the historical stock options of id Still showing (Can uncheck cleanup).
       const extras = models.filter((m) => !options.includes(m));
       const all = [...options, ...extras];
       return (
@@ -289,8 +289,8 @@ const CloudProviderPanel: React.FC<CloudProviderPanelProps> = ({
           value={modelDraft}
           onChange={(e) => {
             const v = e.target.value;
-            // Enter any delimiter（Including full width）Instant label，Put an end to commas。
-            if (/[,，、;；]/.test(v)) commitModelDraft(v);
+            // Enter any delimiter (Including full width) Instant label, Put an end to commas.
+            if (/[,,,;;]/.test(v)) commitModelDraft(v);
             else setModelDraft(v);
           }}
           onKeyDown={(e) => {
@@ -314,8 +314,8 @@ const CloudProviderPanel: React.FC<CloudProviderPanelProps> = ({
   };
 
   /**
-   * Field description copy：Protocol type default slot（OpenAI / Groq / silicon based flow）Take priority
-   * `<tipsKey>_<presetId>` platform-specific copywriting（Bring everyone to register/Console link），Missing fallback generic copy。
+   * Field description copy: Protocol type default slot (OpenAI / Groq / silicon based flow) Take priority
+   * `<tipsKey>_<presetId>` platform-specific copywriting (Bring everyone to register/Console link), Missing fallback generic copy.
    */
   const resolveTips = (field: AsrProviderField): string | undefined => {
     if (!field.tips) return undefined;
@@ -390,7 +390,7 @@ const CloudProviderPanel: React.FC<CloudProviderPanelProps> = ({
           />
         )}
         {tips && (
-          // Consistent with the translation service provider form：Description supports embedded <a> link，Click to open with the system browser through the main process
+          // Consistent with the translation service provider form: Description supports embedded <a> link, Click to open with the system browser through the main process
           <p
             className="text-xs text-muted-foreground"
             dangerouslySetInnerHTML={{ __html: tips }}
@@ -493,7 +493,7 @@ const CloudProviderPanel: React.FC<CloudProviderPanelProps> = ({
     </AlertDialog>
   );
 
-  // Orphan type：Type definition is offline，Only the data is visible and can be deleted。
+  // Orphan type: Type definition is offline, Only the data is visible and can be deleted.
   if (kind === 'orphan') {
     return (
       <div className="space-y-3">
@@ -524,7 +524,7 @@ const CloudProviderPanel: React.FC<CloudProviderPanelProps> = ({
     );
   }
 
-  // Brand singleton / Default slot / Custom instance：unify「One entry, one form」direct display。
+  // Brand singleton / Default slot / Custom instance: unify "One entry, one form" direct display.
   return (
     <div className="space-y-4">
       <div className="rounded-lg border border-dashed border-primary/40 bg-primary/5 p-3">
@@ -561,7 +561,7 @@ const CloudProviderPanel: React.FC<CloudProviderPanelProps> = ({
       {testResultBox}
 
       <div className="grid gap-4">
-        {/* Custom entries can be renamed（The name is the display name of the sidebar entry and task page drop-down） */}
+        {/* Custom entries can be renamed (The name is the display name of the sidebar entry and task page drop-down) */}
         {kind === 'custom' && instance && (
           <div className="space-y-1.5">
             <label className="text-sm font-medium">
@@ -579,7 +579,7 @@ const CloudProviderPanel: React.FC<CloudProviderPanelProps> = ({
 
       {removeDialog}
 
-      {/* 「clear configuration」Confirm：Delete the instance behind an entry，Form falls back to default value，Entries reserved */}
+      {/* "clear configuration" Confirm: Delete the instance behind an entry, Form falls back to default value, Entries reserved */}
       <AlertDialog open={clearConfirmOpen} onOpenChange={setClearConfirmOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>

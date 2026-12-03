@@ -1,14 +1,20 @@
 #!/usr/bin/env node
 /**
- * Drive letter root directory probe（issue #590）：Recurrence only，Do not assert application behavior。
+ * Drive-letter root-directory probe (issue #590): reproduction only;
+ * it does not assert application behavior.
  *
- * at the root of the real curl（C:\、D:\ ...）on，use Node Comes with it fs Record the actual results of each operation，answer two questions：
- *  1. Yes「Existing volume root」call fs.mkdir(root, { recursive: true }) what will happen？
- *     Node Documentation description Windows The meeting failed；Record the actual error code here，and with「Existing subdirectory」control。
- *  2. Is it allowed to write things in the root directory of the drive letter?？Create files in the same root directory、mkdtemp、Is the hard link successful?。
+ * On an actual drive root (C:\, D:\, etc.), use Node's built-in fs module to
+ * record the result of each operation and answer two questions:
+ *  1. What happens when fs.mkdir(root, { recursive: true }) is called on an
+ *     existing volume root? Node documentation says Windows will fail; record
+ *     the actual error code and compare it with an existing subdirectory.
+ *  2. Is writing in the drive-letter root allowed? Test creating a file,
+ *     mkdtemp, and a hard link directly in the root.
  *
- * Not Windows No drive letter root directory，skip directly（DRIVE_ROOTS Specify a directory to rehearse the script itself locally）。
- * exit code：All candidate root directories are not writable（The probe itself cannot be trusted）Time is wrong 0。
+ * Skip directly when the platform has no drive-letter roots. Set DRIVE_ROOTS
+ * to specify a directory for a local rehearsal.
+ * Exit code: return 1 when all candidate roots are unwritable (the probe is
+ * not reliable).
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -81,7 +87,7 @@ for (const root of roots) {
       fs.mkdirSync(root);
     });
 
-    // control：Existing normal subdirectory，recursion mkdir is idempotent
+    // Control: an existing normal subdirectory makes recursive mkdir idempotent.
     const sub = path.join(root, `${RUN_ID}-dir`);
     made.push(sub);
     fs.mkdirSync(sub);
@@ -116,7 +122,7 @@ for (const root of roots) {
       },
     );
 
-    // Repair ideas：First stat，The existing directory will no longer be mkdir
+    // Repair idea: stat first, then only create the directory when it is missing.
     await record(
       root,
       volume,

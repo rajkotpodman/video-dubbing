@@ -93,7 +93,6 @@ export const TTS_EDGE = 'edge';
 export const TTS_AZURE_SPEECH = 'azureSpeech';
 export const TTS_ELEVENLABS = 'elevenlabs';
 export const TTS_VOLCENGINE = 'volcengine';
-export const TTS_XIAOMI_MIMO = 'xiaomiMimo';
 
 /** Official OpenAI /audio/speech per-request text limit (characters). */
 const OPENAI_TTS_MAX_CHARS = 4096;
@@ -103,20 +102,13 @@ const EDGE_TTS_MAX_CHARS = 1500;
 const AZURE_TTS_MAX_CHARS = 3000;
 /** ElevenLabs varies from 5k-40k depending on model; use the v3 lower bound conservatively. */
 const ELEVENLABS_TTS_MAX_CHARS = 5000;
-/**
- * Doubao docs do not state an explicit limit (error code 40402003 exists); tested in 2026-07 that
- * 10000 chars are not pre-rejected (long synthesis latency becomes the practical constraint and hits request timeout).
- * Single subtitles never approach this, so use a conservative value as a timeout guard.
- */
-const VOLC_TTS_MAX_CHARS = 1000;
-
 export const TTS_PROVIDER_TYPES: TtsProviderType[] = [
   {
     id: TTS_OPENAI_COMPATIBLE,
     name: 'OpenAI Compatible',
     isBuiltin: true,
     icon: '🔊',
-    // Protocol-based: connects to OpenAI / SiliconFlow or other /audio/speech-compatible endpoints; supports multiple instances.
+    // Protocol-based: connects to OpenAI or other /audio/speech-compatible endpoints; supports multiple instances.
     multiInstance: true,
     capabilities: {
       speedControl: 'native', // tts-1(-hd) speed 0.25–4.0
@@ -196,13 +188,13 @@ export const TTS_PROVIDER_TYPES: TtsProviderType[] = [
     },
     fields: [
       {
-        // Voice list (Microsoft Neural voice names, comma-separated); defaults to common Chinese/English voices.
+        // Voice list (Microsoft Neural voice names, comma-separated).
         key: 'voices',
         label: 'ttsVoices',
         type: 'text',
         required: true,
         defaultValue:
-          'zh-CN-XiaoxiaoNeural, zh-CN-YunxiNeural, zh-CN-YunyangNeural, zh-CN-XiaoyiNeural, en-US-AriaNeural, en-US-GuyNeural',
+          'en-US-AriaNeural, en-US-GuyNeural, en-US-JennyNeural',
         tips: 'ttsVoicesEdgeTips',
       },
       {
@@ -302,97 +294,14 @@ export const TTS_PROVIDER_TYPES: TtsProviderType[] = [
         placeholder: 'https://eastasia.tts.speech.microsoft.com',
       },
       {
-        // Microsoft Neural voice names (same naming convention as Edge); defaults to common Chinese/English voices.
+        // Microsoft Neural voice names (same naming convention as Edge).
         key: 'voices',
         label: 'ttsVoices',
         type: 'text',
         required: true,
         defaultValue:
-          'zh-CN-XiaoxiaoNeural, zh-CN-YunxiNeural, zh-CN-YunyangNeural, zh-CN-XiaoyiNeural, en-US-AriaNeural, en-US-GuyNeural, en-US-JennyNeural',
+          'en-US-AriaNeural, en-US-GuyNeural, en-US-JennyNeural',
         tips: 'ttsVoicesAzureTips',
-      },
-      {
-        key: 'requestTimeoutSec',
-        label: 'asrRequestTimeout',
-        type: 'number',
-        required: false,
-        defaultValue: 60,
-        step: 10,
-        tips: 'ttsRequestTimeoutTips',
-      },
-      {
-        key: 'concurrency',
-        label: 'asrConcurrency',
-        type: 'number',
-        required: false,
-        defaultValue: 2,
-        step: 1,
-        tips: 'ttsConcurrencyTips',
-      },
-    ],
-  },
-  {
-    id: TTS_VOLCENGINE,
-    name: 'Volcengine Doubao TTS',
-    shortName: 'Doubao TTS',
-    isBuiltin: true,
-    icon: '🌋',
-    iconImg: '/images/providers/volcengine-color.svg',
-    // Branded hard singleton: single API Key from the new Doubao Speech console (same key system as Doubao ASR).
-    // The voice list API belongs to the console OpenAPI (AK/SK signature), incompatible with the speech API Key -> no online fetching.
-    docsUrl: 'https://www.volcengine.com/docs/6561/1257544',
-    capabilities: {
-      speedControl: 'native', // audio_params.speech_rate [-50, 100] <-> speed multiplier [0.5, 2.0]
-      clone: true, // Voice cloning 2.0 (S_ voices + seed-icl-2.0 resource routing)
-      maxCharsPerRequest: VOLC_TTS_MAX_CHARS,
-      concurrency: 2, // Conservative default concurrency limit for character-billed tier
-    },
-    fields: [
-      {
-        key: 'apiKey',
-        label: 'API Key',
-        type: 'password',
-        required: true,
-        tips: 'ttsVolcKeyTips',
-        placeholder: 'phTtsApiKey',
-      },
-      {
-        // Resource version determines available voices and billing SKU (2.0 voices use seed-tts-2.0;
-        // 1.0 voices (mars/moon series) use seed-tts-1.0); mismatch returns error 55000000.
-        // S_ cloned voices are routed automatically to seed-icl-2.0 in synthesis and do not use this field.
-        key: 'resourceId',
-        label: 'ttsVolcResource',
-        type: 'select',
-        required: true,
-        defaultValue: 'seed-tts-2.0',
-        options: ['seed-tts-2.0', 'seed-tts-1.0', 'seed-tts-1.0-concurr'],
-        tips: 'ttsVolcResourceTips',
-      },
-      {
-        // 2.0 general voices (*_uranus_bigtts), prefilled with a balanced mix of Chinese/English and male/female voices.
-        key: 'voices',
-        label: 'ttsVoices',
-        type: 'text',
-        required: true,
-        defaultValue:
-          'zh_female_shuangkuaisisi_uranus_bigtts, zh_female_xiaohe_uranus_bigtts, zh_female_vv_uranus_bigtts, zh_male_m191_uranus_bigtts, zh_male_ruyayichen_uranus_bigtts',
-        tips: 'ttsVoicesVolcTips',
-      },
-      {
-        // Voice cloning training credentials (optional): training uses legacy dual credentials (X-Api-App-Key +
-        // X-Api-Access-Key), coexisting with the single synthesis key; excluded from readiness checks.
-        key: 'appId',
-        label: 'ttsVolcAppId',
-        type: 'text',
-        required: false,
-        tips: 'ttsVolcAppIdTips',
-      },
-      {
-        key: 'accessToken',
-        label: 'ttsVolcAccessToken',
-        type: 'password',
-        required: false,
-        tips: 'ttsVolcAccessTokenTips',
       },
       {
         key: 'requestTimeoutSec',
@@ -420,7 +329,7 @@ export const TTS_PROVIDER_TYPES: TtsProviderType[] = [
     isBuiltin: true,
     icon: '🎙️',
     iconImg: '/images/providers/elevenlabs.svg',
-    // Branded hard singleton: xi-api-key credential; requires proxy for direct access in mainland China.
+    // Branded hard singleton: xi-api-key credential.
     voiceListMode: 'replace', // GET /v1/voices returns few account voices; replace list and backfill labels
     docsUrl: 'https://elevenlabs.io/app/voice-library',
     capabilities: {
@@ -487,84 +396,6 @@ export const TTS_PROVIDER_TYPES: TtsProviderType[] = [
       },
     ],
   },
-  {
-    id: TTS_XIAOMI_MIMO,
-    name: 'Xiaomi MiMo TTS',
-    shortName: 'MiMo TTS',
-    isBuiltin: true,
-    icon: '🔊',
-    iconImg: '/images/providers/xiaomi-mimo.svg',
-    docsUrl:
-      'https://mimo.mi.com/docs/zh-CN/quick-start/usage-guide/audio/speech-synthesis-v2.5',
-    capabilities: {
-      speedControl: 'none',
-      concurrency: 2,
-    },
-    fields: [
-      {
-        key: 'apiKey',
-        label: 'API Key',
-        type: 'password',
-        required: true,
-        tips: 'ttsXiaomiMimoApiKeyTips',
-        placeholder: 'phXiaomiMimoApiKey',
-      },
-      {
-        key: 'model',
-        label: 'ttsModel',
-        type: 'select',
-        options: ['mimo-v2.5-tts'],
-        required: true,
-        defaultValue: 'mimo-v2.5-tts',
-        tips: 'ttsXiaomiMimoModelTips',
-      },
-      {
-        key: 'voices',
-        label: 'ttsVoices',
-        type: 'text',
-        required: true,
-        defaultValue:
-          '\u51b0\u7cd6, \u8309\u8389, \u82cf\u6253, \u767d\u6866, Mia, Chloe, Milo, Dean',
-        tips: 'ttsXiaomiMimoVoicesTips',
-      },
-      {
-        key: 'apiUrl',
-        label: 'Base url',
-        type: 'url',
-        required: true,
-        defaultValue: 'https://api.xiaomimimo.com/v1',
-        tips: 'ttsXiaomiMimoApiUrlTips',
-        placeholder: 'https://api.xiaomimimo.com/v1',
-      },
-      {
-        key: 'requestTimeoutSec',
-        label: 'asrRequestTimeout',
-        type: 'number',
-        required: false,
-        defaultValue: 60,
-        step: 10,
-        tips: 'ttsRequestTimeoutTips',
-      },
-      {
-        key: 'concurrency',
-        label: 'asrConcurrency',
-        type: 'number',
-        required: false,
-        defaultValue: 2,
-        step: 1,
-        tips: 'ttsConcurrencyTips',
-      },
-      {
-        key: 'requestInterval',
-        label: 'requestInterval',
-        type: 'number',
-        required: false,
-        defaultValue: 0.7,
-        step: 0.1,
-        tips: 'ttsXiaomiMimoRequestIntervalTips',
-      },
-    ],
-  },
 ];
 
 /** Get provider type definition by id. */
@@ -613,15 +444,24 @@ export const TTS_PROVIDER_PRESETS: Record<string, TtsProviderPreset[]> = {
       },
     },
     {
-      id: 'siliconflow',
-      name: 'SiliconFlow',
-      icon: '🧊',
-      iconImg: '/images/providers/siliconcloud-color.svg',
+      id: 'groq',
+      name: 'Groq',
+      icon: '⚡',
       values: {
-        apiUrl: 'https://api.siliconflow.cn/v1',
-        model: 'FunAudioLLM/CosyVoice2-0.5B',
+        apiUrl: 'https://api.groq.com/openai/v1',
+        model: 'canopylabs/orpheus-v1-english',
+        voices: 'autumn, diana, hannah, austin, daniel, troy',
+      },
+    },
+    {
+      id: 'kokoro',
+      name: 'Kokoro (Local)',
+      icon: '🗣️',
+      values: {
+        apiUrl: 'http://localhost:8880/v1',
+        model: 'kokoro',
         voices:
-          'FunAudioLLM/CosyVoice2-0.5B:alex, FunAudioLLM/CosyVoice2-0.5B:anna, FunAudioLLM/CosyVoice2-0.5B:bella, FunAudioLLM/CosyVoice2-0.5B:benjamin',
+          'af_bella, af_sarah, af_nicole, am_adam, am_michael, bf_emma, bm_george',
       },
     },
   ],
@@ -670,40 +510,9 @@ export const ELEVENLABS_PREMADE_VOICE_LABELS: Record<string, string> = {
   cgSgspJ2msm6clMCkdW9: 'Charlotte',
 };
 
-/**
- * Doubao 2.0 voice catalog (voice_type -> display name, per official voice list):
- * No online fetch channel (voice list uses console OpenAPI signing) -> this static
- * catalog serves both "label display in tags/dropdowns" and "input autocomplete".
- * Includes only 2.0 voices (*_uranus_bigtts, matching default resource seed-tts-2.0;
- * each verified synthesizable on real devices in 2026-07); hundreds of 1.0 voices are
- * omitted and can be copied via the "Voice Docs" external link.
- */
-export const VOLC_TTS_VOICE_LABELS: Record<string, string> = {
-  zh_female_shuangkuaisisi_uranus_bigtts: 'Crisp Sisi 2.0',
-  zh_female_xiaohe_uranus_bigtts: 'Xiaohe 2.0',
-  zh_female_vv_uranus_bigtts: 'Vivi 2.0',
-  zh_female_cancan_uranus_bigtts: 'Intellectual Cancan 2.0',
-  zh_female_qingxinnvsheng_uranus_bigtts: 'Fresh Female 2.0',
-  zh_female_linjianvhai_uranus_bigtts: 'Girl Next Door 2.0',
-  zh_female_tianmeixiaoyuan_uranus_bigtts: 'Sweet Xiaoyuan 2.0',
-  zh_female_tianmeitaozi_uranus_bigtts: 'Sweet Peach 2.0',
-  zh_female_meilinvyou_uranus_bigtts: 'Charming Girlfriend 2.0',
-  zh_female_liuchangnv_uranus_bigtts: 'Fluent Female 2.0',
-  zh_female_mizai_uranus_bigtts: 'Detective Mizai 2.0',
-  zh_male_m191_uranus_bigtts: 'Yunzhou 2.0',
-  zh_male_ruyayichen_uranus_bigtts: 'Refined Yichen 2.0',
-  zh_male_taocheng_uranus_bigtts: 'Xiaotian 2.0',
-  zh_male_liufei_uranus_bigtts: 'Liu Fei 2.0',
-  zh_male_shaonianzixin_uranus_bigtts: 'Young Zixin 2.0',
-  zh_male_sunwukong_uranus_bigtts: 'Monkey King 2.0',
-  zh_male_dayi_uranus_bigtts: 'Dayi 2.0',
-  en_male_tim_uranus_bigtts: 'Tim 2.0 (English Only)',
-};
-
 /** Get built-in voice label map by provider type (display fallback when not fetched or unavailable). */
 const BUILTIN_VOICE_LABELS_BY_TYPE: Record<string, Record<string, string>> = {
   [TTS_ELEVENLABS]: ELEVENLABS_PREMADE_VOICE_LABELS,
-  [TTS_VOLCENGINE]: VOLC_TTS_VOICE_LABELS,
 };
 
 /** Built-in voice label map for a type (fallback source for config panel labels and input autocomplete). */
@@ -810,7 +619,7 @@ export function nextTtsInstanceName(
 //
 // Each item = one directly editable form:
 // - Branded type (Edge TTS) -> one item;
-// - Protocol type (OpenAI Compatible) -> one fixed slot item per preset (OpenAI / SiliconFlow),
+// - Protocol type (OpenAI Compatible) -> one fixed slot item per preset (OpenAI),
 //   plus per-instance items created via "Add Custom" (extensible to more endpoints);
 // - Orphan instances for retired types -> one fallback item per type (inspectable and removable).
 

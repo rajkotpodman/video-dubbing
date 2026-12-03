@@ -1,13 +1,17 @@
 #!/usr/bin/env node
 /**
- * sherpa-onnx Chinese path probe：Recurrence only，not asserting root cause。
+ * sherpa-onnx Chinese-path probe: reproduction only; it does not assert a root cause.
  *
- * In the path containing Chinese directory name，Use respectively sherpa-onnx Native interface and real sherpa-worker.js open
- * Comes with the package VAD / Noise reduction model and wav File，Use at the same time ASCII Compare paths。Print each item「Control normal /
- * Recurrence of phenomena / Not reappeared」，For comparison docs root cause hypothesis：Native libraries use narrow characters API，Cannot open path containing Chinese characters。
+ * In paths containing a Chinese directory name, test both the sherpa-onnx native
+ * interface and the real sherpa-worker.js when opening the bundled VAD model,
+ * denoising model, and WAV file. Compare each result with an ASCII path and
+ * print whether the control passed, the issue reproduced, or the issue did not
+ * reproduce. This is for validating the hypothesis that native libraries use
+ * narrow-character APIs and cannot open paths containing Chinese characters.
  *
- * exit code：Only controls（ASCII path）failed，That is to say, the probe itself is not trustworthy. 0。
- * need first `node scripts/fetch-sherpa-native.mjs` Get the native library of the current platform。
+ * Exit code: return 0 only if the controls fail; otherwise the probe is not reliable.
+ * Run `node scripts/fetch-sherpa-native.mjs` first to obtain the native library
+ * for the current platform.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -43,7 +47,7 @@ if (!fs.existsSync(path.join(libDir, 'sherpa-onnx.node'))) {
   process.exit(1);
 }
 
-// fixture：Put one copy of the same batch of documents in ASCII Catalog and Chinese Catalog。
+// fixture:Put one copy of the same batch of documents in ASCII Catalog and Chinese Catalog.
 const dirs = prepareWorkDirs('sherpa');
 const sources = {
   vad: path.join(

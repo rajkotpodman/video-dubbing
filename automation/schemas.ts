@@ -43,6 +43,7 @@ export const composeConfig = z
     outputMode: z.enum(['hardcode', 'softmux']).default('hardcode'),
     videoQuality: z.enum(['original', 'high', 'standard']).optional(),
     encoderMode: z.enum(['cpu', 'hardware']).optional(),
+    mirrorVideo: z.boolean().optional(),
     style: style.optional(),
     audioTrack: z
       .object({
@@ -92,6 +93,7 @@ export const pipelineConfig = z
         styleName: str.optional(),
         videoQuality: composeConfig.shape.videoQuality,
         encoderMode: composeConfig.shape.encoderMode,
+        mirrorVideo: z.boolean().optional(),
       })
       .optional(),
     gates: z

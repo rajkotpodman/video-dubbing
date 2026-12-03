@@ -95,39 +95,15 @@ function FlowNode({
   );
 }
 
-/** Language switcher in onboarding (language names are written natively so new users can recognize them regardless of the current UI language). */
-const ONBOARDING_LANGS = [
-  { value: 'zh', label: 'Chinese' },
-  { value: 'en', label: 'English' },
-];
-
 const OnboardingDialog: React.FC<OnboardingDialogProps> = ({
   open,
   onOpenChange,
   initialStep = 0,
   onPause,
 }) => {
-  const { t, i18n } = useTranslation('common');
+  const { t } = useTranslation('common');
   const router = useRouter();
   const { locale } = router.query;
-  const currentLang = (i18n.language || '').toLowerCase().startsWith('zh')
-    ? 'zh'
-    : 'en';
-
-  /**
-   * Switch UI language during onboarding: persist to settings and replace only the current route's locale segment (preserving page and query)
-   * to avoid jumping back to the home page; the UI language switches with the route locale via next-i18next.
-   * Onboarding dialog state is held in Layout, so route changes will not unmount it and the dialog remains open.
-   */
-  const switchLanguage = async (value: string) => {
-    if (value === currentLang) return;
-    try {
-      await window?.ipc?.invoke('setSettings', { language: value });
-    } catch (error) {
-      console.error('Failed to persist language:', error);
-    }
-    router.push(router.asPath.replace(/^\/[^/]+/, `/${value}`));
-  };
 
   const [step, setStep] = useState(0);
   const [totalMemoryGB, setTotalMemoryGB] = useState<number | undefined>();
@@ -574,25 +550,6 @@ const OnboardingDialog: React.FC<OnboardingDialogProps> = ({
         className="max-w-2xl"
         onInteractOutside={(e) => e.preventDefault()}
       >
-        {/* Language switcher: placed in the top-right corner (left of the close button) so English users can switch on first launch without getting lost */}
-        <div className="absolute right-12 top-3.5 z-10 flex items-center gap-0.5 rounded-md border bg-background p-0.5">
-          {ONBOARDING_LANGS.map((lang) => (
-            <button
-              key={lang.value}
-              type="button"
-              onClick={() => switchLanguage(lang.value)}
-              className={cn(
-                'rounded px-2 py-0.5 text-xs transition-colors',
-                currentLang === lang.value
-                  ? 'bg-muted font-medium text-foreground'
-                  : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              {lang.label}
-            </button>
-          ))}
-        </div>
-
         <DialogHeader>
           <DialogTitle>{current.title}</DialogTitle>
           <DialogDescription>

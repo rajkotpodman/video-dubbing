@@ -282,8 +282,8 @@ function toDubbingConfig(dub: PipelineDubConfig): DubbingConfig {
     localConcurrency: dub.localConcurrency ?? 1,
     background: 'mute',
     output: 'audioOnly',
-    overflow: dub.overflow ?? 'truncate',
-    overlapMode: dub.overlapMode ?? 'mix',
+    overflow: dub.overflow ?? 'shift',
+    overlapMode: dub.overlapMode ?? 'shift',
     exportShiftedSubtitle: false,
   };
 }
@@ -396,6 +396,8 @@ async function rebuildReservedDubTrack(
       config,
       overflow: config.overflow,
       overlapMode: config.overlapMode,
+      allowOverlong:
+        config.overflow === 'shift' || config.overflow === 'truncate',
       signal,
       shiftedSubtitle: resolveDubSubtitle(file, session),
     });
@@ -516,6 +518,8 @@ export async function runDubStage(
       config,
       overflow: config.overflow,
       overlapMode: config.overlapMode,
+      allowOverlong:
+        config.overflow === 'shift' || config.overflow === 'truncate',
       signal,
       shiftedSubtitle: resolveDubSubtitle(file, session),
     });

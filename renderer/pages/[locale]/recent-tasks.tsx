@@ -47,7 +47,7 @@ const PAGE_SIZE = 20;
 export default function RecentTasksPage() {
   const router = useRouter();
   const { locale } = router.query;
-  const localeStr = String(locale || 'zh');
+  const localeStr = String(locale || 'en');
   const { t } = useTranslation('launchpad');
   const { t: tTasks } = useTranslation('tasks');
 

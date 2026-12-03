@@ -125,8 +125,8 @@ function ToolCard({
       );
       await router.push(
         item
-          ? getWorkItemTarget(item, String(router.query.locale || 'zh'))
-          : `/${router.query.locale || 'zh'}/recent-tasks`,
+          ? getWorkItemTarget(item, String(router.query.locale || 'en'))
+          : `/${router.query.locale || 'en'}/recent-tasks`,
       );
     } catch (error) {
       onError(String(error));
@@ -1128,7 +1128,7 @@ export default function AssistantPanel() {
             <button
               className="mt-2 text-left text-xs text-primary hover:underline"
               onClick={() =>
-                void router.push(`/${router.query.locale || 'zh'}/translation`)
+                void router.push(`/${router.query.locale || 'en'}/translation`)
               }
             >
               {t('assistant.configure')}

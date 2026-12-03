@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import GlobalDropOverlay from '@/components/launchpad/GlobalDropOverlay';
 import ModelQuickDownloadDialog from '@/components/launchpad/ModelQuickDownloadDialog';
 import { taskDraftManager, type TaskDraft } from '@/lib/taskDraftManager';
+import { formatLaunchpadDate } from '@/lib/formatLaunchpadDate';
 import {
   appendLaunchpadFiles,
   buildLaunchpadDraft,
@@ -214,16 +215,7 @@ export default function LaunchpadPage() {
               ? 'afternoon'
               : 'evening',
     );
-    const localeTag = String(locale || 'zh').startsWith('zh')
-      ? 'zh-CN'
-      : 'en-US';
-    setDateLabel(
-      new Date().toLocaleDateString(localeTag, {
-        month: 'long',
-        day: 'numeric',
-        weekday: 'long',
-      }),
-    );
+    setDateLabel(formatLaunchpadDate(new Date()));
   }, [locale]);
 
   useEffect(() => {
@@ -496,7 +488,7 @@ export default function LaunchpadPage() {
       pendingImport
     )
       return;
-    const loc = String(locale || 'zh');
+    const loc = String(locale || 'en');
     const paths = collectDropPaths(e);
     if (!paths.length) return;
     const block = recipeBlock(recipe, readiness);
@@ -631,7 +623,7 @@ export default function LaunchpadPage() {
     }
   };
 
-  const localeStr = String(locale || 'zh');
+  const localeStr = String(locale || 'en');
   const activeRecipe = [...BUILTIN_RECIPES, ...userRecipes].find(
     (recipe) => recipe.id === dragCard,
   );

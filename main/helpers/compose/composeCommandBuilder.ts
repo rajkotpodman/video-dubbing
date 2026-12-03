@@ -62,6 +62,10 @@ export interface ComposePlanInput {
   /** Original audio codecs in source stream order, supplied by the bundled media probe. */
   audioCodecs?: string[];
   hasOriginalAudio?: boolean;
+  /** Horizontally mirror/flip the video (hflip) before burning subtitles. */
+  mirrorVideo?: boolean;
+  /** Video encoder args when mirrorVideo=true on soft/none subtitle branches. */
+  mirrorEncoding?: { encoderArgs: string[]; needsNv12: boolean };
 }
 
 /** Pre-step for addTrack mode: pre-encode dubbed track to a temporary AAC file (main command uses -c copy on all streams) */
@@ -190,7 +194,7 @@ export function buildComposePlan(
       );
   }
 
-  if (subtitle.mode === 'none' && audio.mode === 'keep') {
+  if (subtitle.mode === 'none' && audio.mode === 'keep' && !input.mirrorVideo) {
     throw new Error('compose: nothing to do (subtitle=none, audio=keep)');
   }
 
@@ -226,6 +230,7 @@ export function buildComposePlan(
 
   if (subtitle.mode === 'hard') {
     const chain = [
+      ...(input.mirrorVideo ? ['hflip'] : []),
       subtitle.filter,
       EVEN_DIMENSIONS_FILTER,
       ...(subtitle.needsNv12 ? ['format=nv12'] : []),
@@ -267,33 +272,140 @@ export function buildComposePlan(
   } else if (subtitle.mode === 'soft') {
     // The new subtitle is s:0; original subtitles follow it, unchanged in MKV.
     // MP4 text tracks use mov_text. Data and attachments are not MP4 media tracks.
-    if (audio.mode === 'keep') {
-      opt.push('-map', '0:v', '-map', '0:a?');
-    } else if (audio.mode === 'replace') {
-      opt.push('-map', '0:v', '-map', '1:a');
-    } else if (audio.mode === 'mix') {
-      complexFilter = buildDuckMixFilters(duckRatio);
-      opt.push('-map', '0:v', '-map', '[mix]');
+    if (input.mirrorVideo && input.mirrorEncoding) {
+      const mirrorChain = [
+        'hflip',
+        EVEN_DIMENSIONS_FILTER,
+        ...(input.mirrorEncoding.needsNv12 ? ['format=nv12'] : []),
+      ].join(',');
+      if (audio.mode === 'keep') {
+        videoFilter = mirrorChain;
+        opt.push('-map', REENCODED_VIDEO_MAP, '-map', '0:a?');
+      } else if (audio.mode === 'replace') {
+        videoFilter = mirrorChain;
+        opt.push('-map', REENCODED_VIDEO_MAP, '-map', '1:a');
+      } else if (audio.mode === 'mix') {
+        complexFilter = [
+          `[0:v]${mirrorChain}[vout]`,
+          ...buildDuckMixFilters(duckRatio),
+        ];
+        opt.push('-map', '[vout]', '-map', '[mix]');
+      } else {
+        videoFilter = mirrorChain;
+        opt.push('-map', REENCODED_VIDEO_MAP, '-map', '0:a?', '-map', '1:a');
+      }
+      opt.push('-map', `${softSubIndex}:s:0`, '-map', '0:s?');
+      if (extension === '.mkv') opt.push('-map', '0:t?');
+      opt.push(
+        ...input.mirrorEncoding.encoderArgs,
+        ...(audio.mode === 'replace' || audio.mode === 'mix'
+          ? AAC_ARGS
+          : ['-c:a', 'copy']),
+        '-c:s',
+        'copy',
+      );
+      if (extension === '.mkv') opt.push('-c:t', 'copy');
     } else {
-      opt.push('-map', '0:v', '-map', '0:a?', '-map', '1:a');
+      if (audio.mode === 'keep') {
+        opt.push('-map', '0:v', '-map', '0:a?');
+      } else if (audio.mode === 'replace') {
+        opt.push('-map', '0:v', '-map', '1:a');
+      } else if (audio.mode === 'mix') {
+        complexFilter = buildDuckMixFilters(duckRatio);
+        opt.push('-map', '0:v', '-map', '[mix]');
+      } else {
+        opt.push('-map', '0:v', '-map', '0:a?', '-map', '1:a');
+      }
+      opt.push('-map', `${softSubIndex}:s:0`, '-map', '0:s?');
+      if (extension === '.mkv') opt.push('-map', '0:t?');
+      opt.push('-c', 'copy');
+      if (audio.mode === 'replace' || audio.mode === 'mix') opt.push(...AAC_ARGS);
     }
-    opt.push('-map', `${softSubIndex}:s:0`, '-map', '0:s?');
-    if (extension === '.mkv') opt.push('-map', '0:t?');
-    opt.push('-c', 'copy');
-    if (audio.mode === 'replace' || audio.mode === 'mix') opt.push(...AAC_ARGS);
     opt.push(...softSubtitleTail);
     if (extension === '.mp4') opt.push('-movflags', '+faststart');
   } else {
-    // subtitle=none: argument-for-argument identical to the three pre-consolidation audioPipeline modes
-    if (audio.mode === 'replace') {
-      opt.push('-map', '0:v', '-map', '1:a', '-map', '0:s?');
-      opt.push('-c:v', 'copy', '-c:s', 'copy', ...AAC_ARGS);
-    } else if (audio.mode === 'mix') {
-      complexFilter = buildDuckMixFilters(duckRatio);
-      opt.push('-map', '0:v', '-map', '[mix]', '-map', '0:s?');
-      opt.push('-c:v', 'copy', '-c:s', 'copy', ...AAC_ARGS);
-    } else if (audio.mode === 'addTrack') {
-      opt.push('-map', '0', '-map', '1:a', '-c', 'copy');
+    // subtitle=none: argument-for-argument identical to the three pre-consolidation audioPipeline modes (plus optional hflip)
+    if (input.mirrorVideo && input.mirrorEncoding) {
+      const mirrorChain = [
+        'hflip',
+        EVEN_DIMENSIONS_FILTER,
+        ...(input.mirrorEncoding.needsNv12 ? ['format=nv12'] : []),
+      ].join(',');
+      if (audio.mode === 'keep') {
+        videoFilter = mirrorChain;
+        opt.push(
+          '-map',
+          REENCODED_VIDEO_MAP,
+          '-map',
+          '0:a?',
+          '-map',
+          '0:s?',
+          ...input.mirrorEncoding.encoderArgs,
+          '-c:a',
+          'copy',
+          '-c:s',
+          'copy',
+        );
+      } else if (audio.mode === 'replace') {
+        videoFilter = mirrorChain;
+        opt.push(
+          '-map',
+          REENCODED_VIDEO_MAP,
+          '-map',
+          '1:a',
+          '-map',
+          '0:s?',
+          ...input.mirrorEncoding.encoderArgs,
+          '-c:s',
+          'copy',
+          ...AAC_ARGS,
+        );
+      } else if (audio.mode === 'mix') {
+        complexFilter = [
+          `[0:v]${mirrorChain}[vout]`,
+          ...buildDuckMixFilters(duckRatio),
+        ];
+        opt.push(
+          '-map',
+          '[vout]',
+          '-map',
+          '[mix]',
+          '-map',
+          '0:s?',
+          ...input.mirrorEncoding.encoderArgs,
+          '-c:s',
+          'copy',
+          ...AAC_ARGS,
+        );
+      } else if (audio.mode === 'addTrack') {
+        videoFilter = mirrorChain;
+        opt.push(
+          '-map',
+          REENCODED_VIDEO_MAP,
+          '-map',
+          '0:a?',
+          '-map',
+          '1:a',
+          '-map',
+          '0:s?',
+          ...input.mirrorEncoding.encoderArgs,
+          '-c:a',
+          'copy',
+          '-c:s',
+          'copy',
+        );
+      }
+    } else {
+      if (audio.mode === 'replace') {
+        opt.push('-map', '0:v', '-map', '1:a', '-map', '0:s?');
+        opt.push('-c:v', 'copy', '-c:s', 'copy', ...AAC_ARGS);
+      } else if (audio.mode === 'mix') {
+        complexFilter = buildDuckMixFilters(duckRatio);
+        opt.push('-map', '0:v', '-map', '[mix]', '-map', '0:s?');
+        opt.push('-c:v', 'copy', '-c:s', 'copy', ...AAC_ARGS);
+      } else if (audio.mode === 'addTrack') {
+        opt.push('-map', '0', '-map', '1:a', '-c', 'copy');
+      }
     }
     if (
       extension === '.mkv' &&

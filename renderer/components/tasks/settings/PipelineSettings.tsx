@@ -379,6 +379,19 @@ export function ComposeSettings({
             />
           </>
         )}
+        <div className="min-w-0 space-y-1">
+          <div className="text-xs text-muted-foreground">
+            {t('wizard.mirrorVideo')}
+          </div>
+          <div className="flex h-8 items-center gap-2">
+            <Switch
+              aria-label={t('wizard.mirrorVideo')}
+              checked={!!value.mirrorVideo}
+              disabled={disabled}
+              onCheckedChange={(checked) => change({ mirrorVideo: checked })}
+            />
+          </div>
+        </div>
       </SettingsFields>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1">
         {value.subtitle === 'hard' && value.style && (

@@ -110,9 +110,10 @@ export type AssistantRunEvent =
 
 export const ASSISTANT_PROVIDER_TYPES = new Set([
   'openai',
-  'deepseek',
-  'DeerAPI',
   'Gemini',
-  'siliconflow',
-  'qwen',
+  'groq',
+  'openrouter',
+  'githubModels',
+  'cerebras',
+  'mistral',
 ]);

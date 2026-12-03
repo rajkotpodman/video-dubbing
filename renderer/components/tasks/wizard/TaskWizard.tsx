@@ -168,7 +168,7 @@ type PersistedDubbing = DubbingSelection;
 export default function TaskWizard() {
   const router = useRouter();
   const locale =
-    typeof router.query.locale === 'string' ? router.query.locale : 'zh';
+    typeof router.query.locale === 'string' ? router.query.locale : 'en';
   const { t } = useTranslation('tasks');
   const { t: tMerge } = useTranslation('subtitleMerge');
   const { t: commonT } = useTranslation('common');

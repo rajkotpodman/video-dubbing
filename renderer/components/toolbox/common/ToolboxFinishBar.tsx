@@ -53,7 +53,7 @@ export default function ToolboxFinishBar({
 }: ToolboxFinishBarProps) {
   const router = useRouter();
   const locale =
-    typeof router.query.locale === 'string' ? router.query.locale : 'zh';
+    typeof router.query.locale === 'string' ? router.query.locale : 'en';
   const { t } = useTranslation('toolbox');
 
   const primaryPath = outputPath || outputPaths?.[0] || '';

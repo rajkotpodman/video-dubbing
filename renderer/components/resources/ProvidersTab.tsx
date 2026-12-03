@@ -78,7 +78,7 @@ import {
   CollapsibleTrigger,
 } from '@/components/ui/collapsible';
 
-/** Brand logo uniformly placed on a white rounded bottom，Ensure that it is clearly visible in both dark mode and selected state */
+/** Brand logo uniformly placed on a white rounded bottom, Ensure that it is clearly visible in both dark mode and selected state */
 function ProviderIcon({
   iconImg,
   icon,
@@ -139,14 +139,14 @@ type TestResult = {
   /** the system automatically detects all structured output modes, but still fails */
   triedAllModes?: boolean;
   /**
-   * Thinking status logo（openspec: ai-thinking-mode-control D7）：
+   * Thinking status logo (openspec: ai-thinking-mode-control D7):
    * The value will be non-zero only when the switch is off and the main process returned a conclusion.——
-   * 'disabled' = Thoughts are closed；'active' = Can't turn off thinking（Model limitations）
+   * 'disabled' = Thoughts are closed; 'active' = Can't turn off thinking (Model limitations)
    */
   thinkingStatus?: 'disabled' | 'active';
 };
 
-/** Display name for structured output schema（with structuredOutputTips Consistent wording） */
+/** Display name for structured output schema (with structuredOutputTips Consistent wording) */
 const STRUCTURED_OUTPUT_LABELS: Record<StructuredOutputMode, string> = {
   disabled: 'Disabled',
   json_object: 'JSON Object',
@@ -154,7 +154,7 @@ const STRUCTURED_OUTPUT_LABELS: Record<StructuredOutputMode, string> = {
 };
 
 /**
- * Authentication/network error：Changing structured output parameters is meaningless，Skip automatic detection to avoid wasted calls。
+ * Authentication/network error: Changing structured output parameters is meaningless, Skip automatic detection to avoid wasted calls.
  */
 function isDetectSkippableError(error: unknown): boolean {
   const raw = (
@@ -186,7 +186,7 @@ function isDetectSkippableError(error: unknown): boolean {
   ].some((keyword) => raw.includes(keyword));
 }
 
-/** 「Overview」Sentinel value：lastSelectedId Landing overview view when memorizing it（with engine/The dubbing service page has consistent dynamic lines） */
+/** "Overview" Sentinel value: lastSelectedId Landing overview view when memorizing it (with engine/The dubbing service page has consistent dynamic lines) */
 const OVERVIEW_ID = '__overview__';
 
 const ProvidersTab: React.FC = () => {
@@ -208,7 +208,8 @@ const ProvidersTab: React.FC = () => {
   );
   useEffect(() => {
     let disposed = false;
-    const loadDefault = () =>
+    const loadDefault = () => {
+      if (!window?.ipc?.invoke) return;
       window.ipc
         .invoke('getUserConfig')
         .then((config) => {
@@ -216,6 +217,7 @@ const ProvidersTab: React.FC = () => {
             setDefaultProviderId(config?.translateProvider || null);
         })
         .catch(() => {});
+    };
     void loadDefault();
     window.addEventListener('focus', loadDefault);
     return () => {
@@ -300,7 +302,7 @@ const ProvidersTab: React.FC = () => {
     setLastSelectedId,
   ]);
 
-  /** Return to overview view（First item in left column） */
+  /** Return to overview view (First item in left column) */
   const goOverview = () => {
     setSelectedProvider(null);
     setLastSelectedId(OVERVIEW_ID);
@@ -411,7 +413,7 @@ const ProvidersTab: React.FC = () => {
       (t) => t.id === (provider?.type || selectedProvider),
     );
 
-    // If it is a custom service provider，Use configuration templates
+    // If it is a custom service provider, Use configuration templates
     if (provider?.type === 'openai') {
       return {
         ...CONFIG_TEMPLATES.openai,
@@ -516,7 +518,7 @@ const ProvidersTab: React.FC = () => {
           : { ...provider, fallbackProviderIds };
       });
     persistNow(updatedProviders);
-    // Delete the currently selected item：Fall back to the first still existing provider
+    // Delete the currently selected item: Fall back to the first still existing provider
     if (pendingSelection.current === providerId) {
       selectionEpoch.current++;
       pendingSelection.current = null;
@@ -533,7 +535,7 @@ const ProvidersTab: React.FC = () => {
       return;
     confirmOrUndo(
       t('providerRemoved', { name: removed?.name ?? providerId }) ||
-        `Service provider deleted「${removed?.name ?? providerId}」`,
+        `Service provider deleted "${removed?.name ?? providerId}"`,
       () => {
         if (version !== selectionEpoch.current || !removed) return;
         persistence.change((current) => {
@@ -582,7 +584,7 @@ const ProvidersTab: React.FC = () => {
       testEpoch.current++;
     };
   }, [testIdentity]);
-  // Automatic detection in progress：Structured output patterns currently being attempted
+  // Automatic detection in progress: Structured output patterns currently being attempted
   const [detectingMode, setDetectingMode] =
     useState<StructuredOutputMode | null>(null);
 
@@ -607,17 +609,21 @@ const ProvidersTab: React.FC = () => {
       return;
     }
 
-    // Structured output field definition（only AI The service provider has）：Automatic detection is enabled only if
+    // Structured output field definition (only AI The service provider has): Automatic detection is enabled only if
     const structuredOutputField = getCurrentProviderType()?.fields?.find(
       (f) => f.key === 'structuredOutput',
     );
 
-    const invokeTest = (provider: Provider) =>
-      window.ipc.invoke('testTranslation', {
+    const invokeTest = (provider: Provider) => {
+      if (!window?.ipc?.invoke) {
+        return Promise.reject(new Error('IPC is not available in browser mode'));
+      }
+      return window.ipc.invoke('testTranslation', {
         provider,
         sourceLanguage: source,
         targetLanguage: target,
       });
+    };
 
     const buildSuccessResult = (
       result: any,
@@ -627,8 +633,8 @@ const ProvidersTab: React.FC = () => {
       const translation =
         typeof result === 'string' ? result : result.translation;
       const analysis = typeof result === 'object' ? result.analysis : null;
-      // think logo only on「switch is off + The main process gives a decision」time display（design D7）；
-      // When the switch is on, it means that the user actively lets go and thinks.，No feedback required
+      // think logo only on "switch is off + The main process gives a decision" time display (design D7);
+      // When the switch is on, it means that the user actively lets go and thinks., No feedback required
       const thinkingDisabledByUser = currentProvider.enableThinking !== true;
       const thinkingStatus =
         thinkingDisabledByUser &&
@@ -655,7 +661,7 @@ const ProvidersTab: React.FC = () => {
     panelScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
     const startedAt = Date.now();
     try {
-      // Test in strict mode when there are structured output fields（Disable silent downgrade of main process），
+      // Test in strict mode when there are structured output fields (Disable silent downgrade of main process),
       // This can detect the real available patterns and write them back to the configuration.
       const result = await invokeTest(
         structuredOutputField
@@ -667,7 +673,7 @@ const ProvidersTab: React.FC = () => {
       toast.success(t('testSuccess'));
     } catch (error) {
       if (!current()) return;
-      // automatic detection：Try the remaining structured output modes in sequence，Find available items and save them
+      // automatic detection: Try the remaining structured output modes in sequence, Find available items and save them
       if (structuredOutputField && !isDetectSkippableError(error)) {
         const currentMode: StructuredOutputMode =
           currentProvider.structuredOutput &&
@@ -693,7 +699,7 @@ const ProvidersTab: React.FC = () => {
               strictStructuredOutput: true,
             });
             if (!current()) return;
-            // Detection successful：Automatically write back configuration（Follow the existing edit save link）
+            // Detection successful: Automatically write back configuration (Follow the existing edit save link)
             handleInputChange('structuredOutput', mode);
             setTestResult(buildSuccessResult(result, retryStartedAt, mode));
             toast.success(
@@ -708,7 +714,7 @@ const ProvidersTab: React.FC = () => {
               error = retryError;
               break;
             }
-            // This mode doesn’t work either，Continue to the next one
+            // This mode doesn’t work either, Continue to the next one
           }
         }
       }
@@ -797,7 +803,7 @@ const ProvidersTab: React.FC = () => {
       matchesQuery(p.name) && (!showConfiguredOnly || isConfiguredById(p.id)),
   );
 
-  // Overview of three sets of statistics：free/ai/mt Configured count and first entry for each group（supply「View」Jump）
+  // Overview of three sets of statistics: free/ai/mt Configured count and first entry for each group (supply "View" Jump)
   const overviewGroups = (['free', 'ai', 'mt'] as const).map((key) => {
     const items = PROVIDER_TYPES.filter(
       (pt) => pt.isBuiltin && (pt.group ?? 'mt') === key,
@@ -899,7 +905,7 @@ const ProvidersTab: React.FC = () => {
             </div>
 
             <div className="min-h-0 flex-1 space-y-1 overflow-y-auto p-1.5">
-              {/* Overview first item：Unified floor-to-ceiling view of three configuration pages */}
+              {/* Overview first item: Unified floor-to-ceiling view of three configuration pages */}
               <button
                 type="button"
                 aria-current={!selectedProvider ? 'true' : undefined}
@@ -928,7 +934,7 @@ const ProvidersTab: React.FC = () => {
                   </span>
                 </span>
               </button>
-              {/* Custom service provider（pin to top：User-added ones are generally commonly used） */}
+              {/* Custom service provider (pin to top: User-added ones are generally commonly used) */}
               {visibleCustomProviders.length > 0 && (
                 <>
                   <div className="label-caps px-2 pb-1 pt-2.5">
@@ -1055,7 +1061,7 @@ const ProvidersTab: React.FC = () => {
                 </>
               )}
 
-              {/* three grouping segments（Foldable） */}
+              {/* three grouping segments (Foldable) */}
               {groupSections.map(
                 (section) =>
                   section.items.length > 0 && (
@@ -1121,7 +1127,7 @@ const ProvidersTab: React.FC = () => {
             </div>
           </Panel>
 
-          {/* right side：Overview / Service provider configuration panel */}
+          {/* right side: Overview / Service provider configuration panel */}
           <Panel
             className={cn(
               'min-h-0 overflow-hidden',
@@ -1145,7 +1151,13 @@ const ProvidersTab: React.FC = () => {
                     groups={overviewGroups}
                     freeReady={isConfiguredById('autoFree')}
                     aiReady={
-                      isConfiguredById('deepseek') || isConfiguredById('Gemini')
+                      isConfiguredById('Gemini') ||
+                      isConfiguredById('groq') ||
+                      isConfiguredById('openrouter') ||
+                      isConfiguredById('githubModels') ||
+                      isConfiguredById('cerebras') ||
+                      isConfiguredById('mistral') ||
+                      isConfiguredById('azureopenai')
                     }
                     customCount={customProviders.length}
                     onSelectProvider={selectProvider}

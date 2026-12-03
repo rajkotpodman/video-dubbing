@@ -13,7 +13,7 @@ import type { WorkItem } from '../../../types/workItem';
 export default function ProcessingResultPage() {
   const router = useRouter();
   const locale =
-    typeof router.query.locale === 'string' ? router.query.locale : 'zh';
+    typeof router.query.locale === 'string' ? router.query.locale : 'en';
   const id =
     typeof router.query.workItem === 'string' ? router.query.workItem : '';
   const { t } = useTranslation('launchpad');

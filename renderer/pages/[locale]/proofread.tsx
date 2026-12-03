@@ -513,7 +513,7 @@ function ProofreadWorkspace({
             variant="ghost"
             className="self-start"
             onClick={() =>
-              void router.push(`/${router.query.locale || 'zh'}/proofread/`)
+              void router.push(`/${router.query.locale || 'en'}/proofread/`)
             }
           >
             <ArrowLeft className="mr-2 h-4 w-4" />

@@ -188,7 +188,8 @@ export function deriveComposeConfig(
 
   let subtitle: ComposeConfig['subtitle'];
   if (compose.subtitle === 'none') {
-    if (!dubbedTrack) return { ok: false, reason: 'none-without-dub' };
+    if (!dubbedTrack && !compose.mirrorVideo)
+      return { ok: false, reason: 'none-without-dub' };
     subtitle = { mode: 'none' };
   } else {
     const subtitlePath = pickComposeSubtitle(file, exists, false);
@@ -213,6 +214,12 @@ export function deriveComposeConfig(
 
   return {
     ok: true,
-    config: { videoPath: file.filePath, outputPath, subtitle, audio },
+    config: {
+      videoPath: file.filePath,
+      outputPath,
+      subtitle,
+      audio,
+      ...(compose.mirrorVideo ? { mirrorVideo: true } : {}),
+    },
   };
 }

@@ -44,9 +44,9 @@ import type {
   PyEngineUpdateInfo,
 } from '../../../../../types/engine';
 
-// self-contained runtime（Embedded Python interpreter + site-packages + main.py）Approximate download size of；
-// Only for download button/Choice prompt，Real bytes as download progress total Subject to。
-// CPU = Default package；GPU = Full GPU(CUDA12) package，extra bundle cuBLAS/cuDNN，much larger。
+// self-contained runtime (Embedded Python interpreter + site-packages + main.py) Approximate download size of;
+// Only for download button/Choice prompt, Real bytes as download progress total Subject to.
+// CPU = Default package; GPU = Full GPU(CUDA12) package, extra bundle cuBLAS/cuDNN, much larger.
 const PY_ENGINE_SIZE_CPU = '210MB';
 const PY_ENGINE_SIZE_GPU = '1.4GB';
 const variantSize = (v: 'cpu' | 'cuda') =>
@@ -74,18 +74,18 @@ interface FasterWhisperPanelProps {
   computeType: string;
   deviceOptions: string[];
   updateInfo: PyEngineUpdateInfo | null;
-  /** Engine binary download source configuration：Click to download/Select within the bubble when upgrading。 */
+  /** Engine binary download source configuration: Click to download/Select within the bubble when upgrading. */
   binarySourceConfig: DownloadSourceConfig;
-  /** Runtime variant selected before installation（cpu Default package / cuda Full GPU package）。 */
+  /** Runtime variant selected before installation (cpu Default package / cuda Full GPU package). */
   selectedVariant: 'cpu' | 'cuda';
   onSelectedVariantChange: (v: 'cpu' | 'cuda') => void;
-  /** Variant installed（manifest Source），not installed as undefined。 */
+  /** Variant installed (manifest Source), not installed as undefined. */
   installedVariant?: 'cpu' | 'cuda';
-  /** Does the current platform provide GPU package（only Win/Linux）。 */
+  /** Does the current platform provide GPU package (only Win/Linux). */
   gpuVariantAvailable: boolean;
-  /** Is available NVIDIA(CUDA) graphics card。 */
+  /** Is available NVIDIA(CUDA) graphics card. */
   nvidiaSupported: boolean;
-  /** Switch to another variant if already installed（Trigger download of target variant）。 */
+  /** Switch to another variant if already installed (Trigger download of target variant). */
   onSwitchVariant: (target: 'cpu' | 'cuda') => void;
   onDownload: () => void;
   onRepair: () => void;
@@ -131,7 +131,7 @@ const FasterWhisperPanel: React.FC<FasterWhisperPanelProps> = ({
   isImporting = false,
 }) => {
   const { t } = useTranslation('resources');
-  // Download/Repair with Upgrade respective「Download source」bubble switch（When the corresponding button is clicked, the source selection pops up）。
+  // Download/Repair with Upgrade respective "Download source" bubble switch (When the corresponding button is clicked, the source selection pops up).
   const [installPickerOpen, setInstallPickerOpen] = React.useState(false);
   const [upgradePickerOpen, setUpgradePickerOpen] = React.useState(false);
 
@@ -141,7 +141,7 @@ const FasterWhisperPanel: React.FC<FasterWhisperPanelProps> = ({
   const computeLabel = (opt: string) =>
     opt === 'auto' ? t('engines.fasterWhisper.computeTypeOptions.auto') : opt;
 
-  // Uninstall button（With secondary confirmation, it is handled by the parent）：with status inline to「fix line」or「Version/Check for updated rows」，Not on a separate line。
+  // Uninstall button (With secondary confirmation, it is handled by the parent): with status inline to "fix line" or "Version/Check for updated rows", Not on a separate line.
   const uninstallButton = (
     <Button
       size="sm"
@@ -190,7 +190,7 @@ const FasterWhisperPanel: React.FC<FasterWhisperPanelProps> = ({
         <p className="text-sm text-destructive">{status.message}</p>
       )}
 
-      {/* Before installation：CPU / GPU Variation selection（GPU Package only Win/Linux provide）。 */}
+      {/* Before installation: CPU / GPU Variation selection (GPU Package only Win/Linux provide). */}
       {!fasterInstalled &&
         !isDownloading &&
         !fasterBroken &&
@@ -405,7 +405,7 @@ const FasterWhisperPanel: React.FC<FasterWhisperPanelProps> = ({
         </div>
       )}
 
-      {/* Installed：Show current runtime variant and provide toggles（GPU only Win/Linux Can be cut）。 */}
+      {/* Installed: Show current runtime variant and provide toggles (GPU only Win/Linux Can be cut). */}
       {fasterInstalled && !isDownloading && !showVerifying && (
         <div className="flex flex-wrap items-center gap-2 rounded-lg bg-card px-3 py-2">
           <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
@@ -428,9 +428,9 @@ const FasterWhisperPanel: React.FC<FasterWhisperPanelProps> = ({
           </Badge>
           {(() => {
             const target = installedVariant === 'cuda' ? 'cpu' : 'cuda';
-            // Cut to GPU only available in GPU Package platform display；Cut to CPU always available。
+            // Cut to GPU only available in GPU Package platform display; Cut to CPU always available.
             if (target === 'cuda' && !gpuVariantAvailable) return null;
-            // The target variant already has a resident copy → Instant switching without downloading；Otherwise switching means downloading the entire package。
+            // The target variant already has a resident copy → Instant switching without downloading; Otherwise switching means downloading the entire package.
             const parkedReady = status?.parkedVariant === target;
             return (
               <span className="ml-auto flex items-center gap-2">

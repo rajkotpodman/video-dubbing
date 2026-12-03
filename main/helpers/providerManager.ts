@@ -13,7 +13,9 @@ import {
 // v24: Same-type service instances and per-task fallback chains
 // v25: AI translation default batch size and concurrency tuning; AI segmentation reuses provider concurrency config
 // v26: Added free Youdao translation youdaoFree; uncustomized legacy autoFree default fallback chain updated to put Youdao first
-const CURRENT_PROVIDER_VERSION = 26;
+// v27: Retired unsupported China-specific free translation sources and normalize legacy fallback chains
+// v28: Removed China-specific AI translation providers (Deepseek, DeerAPI)
+const CURRENT_PROVIDER_VERSION = 28;
 
 export async function getAndInitializeProviders(): Promise<Provider[]> {
   try {

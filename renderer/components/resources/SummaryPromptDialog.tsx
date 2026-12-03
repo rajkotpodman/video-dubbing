@@ -1,9 +1,9 @@
 /**
- * Read through the editing pop-up window for summary prompt words：Product level draft，Not affiliated with any service provider。
- * Null value falls back to factory draft，「Factory reset」Clear settings key。
+ * Read through the editing pop-up window for summary prompt words: Product level draft, Not affiliated with any service provider.
+ * Null value falls back to factory draft, "Factory reset" Clear settings key.
  *
- * This is the low frequency setting，Not resident on any page。entrance：Task configuration bar「Generate summary」elastic layer、
- * 「Translation services」overview「More settings」。Edit auto-save，when closed flush last change。
+ * This is the low frequency setting, Not resident on any page. entrance: Task configuration bar "Generate summary" elastic layer,
+ * "Translation services" overview "More settings". Edit auto-save, when closed flush last change.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'next-i18next';
@@ -30,8 +30,8 @@ import {
 const SAVE_DEBOUNCE_MS = 400;
 
 /**
- * The editing body is placed in DialogContent within：Mount and read settings only after the pop-up window opens.，
- * close（Uninstall）time flush，Doesn't hang around in the background or lose last input。
+ * The editing body is placed in DialogContent within: Mount and read settings only after the pop-up window opens.,
+ * close (Uninstall) time flush, Doesn't hang around in the background or lose last input.
  */
 const SummaryPromptEditor: React.FC<{ onDone: () => void }> = ({ onDone }) => {
   const { t } = useTranslation('translateControl');
@@ -85,7 +85,7 @@ const SummaryPromptEditor: React.FC<{ onDone: () => void }> = ({ onDone }) => {
         <DialogDescription>{t('summaryPrompt.meta')}</DialogDescription>
       </DialogHeader>
       <div className="flex min-h-0 flex-col gap-1.5">
-        {/* readOnly rather than disabled：When the pop-up window opens Radix Let's put the focus here，disabled The frame can't catch it */}
+        {/* readOnly rather than disabled: When the pop-up window opens Radix Let's put the focus here, disabled The frame can't catch it */}
         <Textarea
           value={draft}
           onChange={(event) => handleChange(event.target.value)}
@@ -128,8 +128,8 @@ export interface SummaryPromptDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /**
-   * Return focus to this element after closing。There are no controlled pop-ups DialogTrigger，Radix Will not automatically return focus，
-   * focus will drop to body，Keyboard users lose their place；The pop-up layer where the entrance is located in the task configuration bar will be uninstalled before the pop-up window.。
+   * Return focus to this element after closing. There are no controlled pop-ups DialogTrigger, Radix Will not automatically return focus,
+   * focus will drop to body, Keyboard users lose their place; The pop-up layer where the entrance is located in the task configuration bar will be uninstalled before the pop-up window..
    */
   returnFocusRef?: React.RefObject<HTMLElement | null>;
 }

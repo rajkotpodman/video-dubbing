@@ -83,11 +83,8 @@ import { ISystemInfo } from '../../../types/types';
 type EngineStatuses = Partial<Record<TranscriptionEngine, EngineStatus>>;
 type StatusTone = 'ready' | 'pending' | 'downloading' | 'error';
 
-/** sherpa Real engine covered by display group id（The order is the order of partitions within the group）。 */
+/** sherpa Real engine covered by display group id (The order is the order of partitions within the group). */
 const SHERPA_FAMILIES: SherpaFamilyKey[] = [
-  'funasr',
-  'qwen',
-  'fireRedAsr',
   'parakeet',
 ];
 
@@ -112,35 +109,35 @@ function StatusDot({ tone, label }: { tone: StatusTone; label?: string }) {
 }
 
 /**
- * unify「Engines and models」Master-detail double column view：Left column points「local engine」「Cloud dictation」two groups
- * （local = Engine list；cloud = One level entrance for each service provider type，Data driven from
- * ASR_PROVIDER_TYPES），right column = Runtime management of selected views / Service provider configuration panel。
- * Selected state is local state，Don’t write the overall picture；Not available"Set as current/enable"。
+ * unify "Engines and models" Master-detail double column view: Left column points "local engine""Cloud dictation" two groups
+ * (local = Engine list; cloud = One level entrance for each service provider type, Data driven from
+ * ASR_PROVIDER_TYPES), right column = Runtime management of selected views / Service provider configuration panel.
+ * Selected state is local state, Don’t write the overall picture; Not available"Set as current/enable".
  */
 const EngineModelTab: React.FC = () => {
   const { t } = useTranslation('resources');
   const { t: commonT } = useTranslation('common');
 
-  // Remember last selected view；Enter default for the first time「Overview」（Three configuration pages unified landing line）。
-  // check width（accept cloud:* and historical legacy 'cloud'），Uniform convergence after instance loading（See below effect）。
+  // Remember last selected view; Enter default for the first time "Overview" (Three configuration pages unified landing line).
+  // check width (accept cloud:* and historical legacy 'cloud'), Uniform convergence after instance loading (See below effect).
   const [selectedView, setSelectedView] = useLocalStorageState<EngineView>(
     'engineModelSelectedView',
     'overview',
     isEngineViewId,
   );
 
-  // FunASR with Qwen shared sherpa-onnx Runtime status（This resident component is mentioned above，Switch engines without losing progress）。
+  // FunASR with Qwen shared sherpa-onnx Runtime status (This resident component is mentioned above, Switch engines without losing progress).
   const sherpa = useSherpaRuntime();
 
   // Engine runtime status
   const [engineStatuses, setEngineStatuses] = useState<EngineStatuses>({});
   const [platform, setPlatform] = useState('');
-  // runtime variant：cpu=Default package（All platforms），cuda=Full GPU package（only Win/Linux，bundle cuBLAS/cuDNN）。
-  // The selections made before downloading are stored locally.；Installed variants with engine status(manifest)Subject to。
+  // runtime variant: cpu=Default package (All platforms), cuda=Full GPU package (only Win/Linux, bundle cuBLAS/cuDNN).
+  // The selections made before downloading are stored locally.; Installed variants with engine status(manifest)Subject to.
   const [selectedVariant, setSelectedVariant] = useLocalStorageState<
     'cpu' | 'cuda'
   >('fasterWhisperVariant', 'cpu', (v) => v === 'cpu' || v === 'cuda');
-  // Is available NVIDIA(CUDA) graphics card（used for GPU optional「Recommended」mark/Tips）。
+  // Is available NVIDIA(CUDA) graphics card (used for GPU optional "Recommended" mark/Tips).
   const [nvidiaSupported, setNvidiaSupported] = useState(false);
   const [downloadProgress, setDownloadProgress] =
     useState<PyEngineDownloadProgress | null>(null);
@@ -155,14 +152,14 @@ const EngineModelTab: React.FC = () => {
   const [updateInfo, setUpdateInfo] = useState<PyEngineUpdateInfo | null>(null);
   const engineOperation = useEngineOperation();
   const [isImporting, setIsImporting] = useState(false);
-  // Runtime library（sherpa-onnx）Built-in with the package，No more installation testing；Only look at the status of each race「Has the model been downloaded?」。
+  // Runtime library (sherpa-onnx) Built-in with the package, No more installation testing; Only look at the status of each race "Has the model been downloaded?".
   const [funasrModelsReady, setFunasrModelsReady] = useState(false);
   const [qwenModelsReady, setQwenModelsReady] = useState(false);
   const [fireRedModelsReady, setFireRedModelsReady] = useState(false);
   const [parakeetModelsReady, setParakeetModelsReady] = useState(false);
-  // Single source of truth for cloud dictation instances：Left column status point/Counting is shared with the right column panel（see useAsrProviders）。
+  // Single source of truth for cloud dictation instances: Left column status point/Counting is shared with the right column panel (see useAsrProviders).
   const asr = useAsrProviders();
-  // 「Add customization」dialog box（Entry at the end of the cloud group）：Name + Optional Base URL，New OpenAI Compatible instances。
+  // "Add customization" dialog box (Entry at the end of the cloud group): Name + Optional Base URL, New OpenAI Compatible instances.
   const [addCustomOpen, setAddCustomOpen] = useState(false);
   const [customName, setCustomName] = useState('');
   const [customApiUrl, setCustomApiUrl] = useState('');
@@ -177,7 +174,7 @@ const EngineModelTab: React.FC = () => {
     typeof window === 'undefined' ? 'github' : readPersistedDownloadSource(),
   );
 
-  // Model manifest data（for right column ModelLibrarySection with left column builtin Ready point）
+  // Model manifest data (for right column ModelLibrarySection with left column builtin Ready point)
   const [systemInfo, setSystemInfo] = useState<ISystemInfo>({
     modelsInstalled: [],
     downloadingModels: [],
@@ -219,8 +216,8 @@ const EngineModelTab: React.FC = () => {
 
   const refresh = useCallback(async () => {
     const token = ++statusEpoch.current;
-    // GPU Environmental detection（First time included nvidia-smi）slower，Independent asynchronous loading、Do not enter the first screen Promise.all，
-    // Avoid slowing down the engine/Model state rendering；platform Set up again when ready（Only used for platform related display）。
+    // GPU Environmental detection (First time included nvidia-smi) slower, Independent asynchronous loading, Do not enter the first screen Promise.all,
+    // Avoid slowing down the engine/Model state rendering; platform Set up again when ready (Only used for platform related display).
     void Promise.resolve(window?.ipc?.invoke('get-gpu-environment'))
       .then((env) => {
         if (token !== statusEpoch.current) return;
@@ -287,13 +284,13 @@ const EngineModelTab: React.FC = () => {
     const unsubProgress = window?.ipc?.on(
       'py-engine-download-progress',
       (_progress: PyEngineDownloadProgress) => {
-        // only reflect faster-whisper Engine package progress；sherpa The runtime library has been built-in and there is no download progress.。
+        // only reflect faster-whisper Engine package progress; sherpa The runtime library has been built-in and there is no download progress..
         if (_progress.engineId && _progress.engineId !== 'faster-whisper') {
           return;
         }
         setDownloadProgress(_progress);
         if (_progress.status === 'completed') {
-          // After the download is completed, the engine still needs to be cold-started for verification.，Keep during「Under detection」，Block repeated clicks。
+          // After the download is completed, the engine still needs to be cold-started for verification., Keep during "Under detection", Block repeated clicks.
           setVerifying(true);
           setUpdateInfo(null);
           (async () => {
@@ -302,7 +299,7 @@ const EngineModelTab: React.FC = () => {
                 engineId: 'faster-whisper',
               });
             } catch {
-              // If verification fails, hand over to refresh() reflect the true state（broken → Show repair entry）
+              // If verification fails, hand over to refresh() reflect the true state (broken → Show repair entry)
             } finally {
               await refresh();
               setVerifying(false);
@@ -344,7 +341,7 @@ const EngineModelTab: React.FC = () => {
     };
   }, [refresh, updateSystemInfo, t]);
 
-  // model/Refresh the list and engine status at the same time after engine changes，Ensure that the left column ready point is updated immediately
+  // model/Refresh the list and engine status at the same time after engine changes, Ensure that the left column ready point is updated immediately
   const handleResourcesUpdate = useCallback(() => {
     void updateSystemInfo();
     void refresh();
@@ -355,20 +352,20 @@ const EngineModelTab: React.FC = () => {
       toast.success(t('engines.localCli.commandSaved'));
   };
 
-  // localCli「enable」Inherit useLocalWhisper：After opening the task page「engine ▸ model」The selector will list the local command line。
+  // localCli "enable" Inherit useLocalWhisper: After opening the task page "engine ▸ model" The selector will list the local command line.
   const handleToggleLocalCli = (value: boolean) => {
     engineSettings.change({ useLocalWhisper: value });
   };
 
-  // Variants currently installed（manifest Source）；Not installed/Old installation button cpu Keep everything in mind。
+  // Variants currently installed (manifest Source); Not installed/Old installation button cpu Keep everything in mind.
   const installedVariantOf = (): 'cpu' | 'cuda' =>
     engineStatuses.fasterWhisper?.variant === 'cuda' ? 'cuda' : 'cpu';
   const isGpuVariantPlatform = () =>
     platform === 'win32' || platform === 'linux';
 
   /**
-   * Unified runtime download entrance。coupleDevice=true（only in「Choose/Switch variant」time）Linked computing devices：
-   * GPU package→auto；CPU package→cpu（CPU None included CUDA Runtime library，set cpu avoidable cublas Loading error）。
+   * Unified runtime download entrance. coupleDevice=true (only in "Choose/Switch variant" time) Linked computing devices:
+   * GPU package→auto; CPU package→cpu (CPU None included CUDA Runtime library, set cpu avoidable cublas Loading error).
    */
   const startEngineDownload = (
     variant: 'cpu' | 'cuda',
@@ -402,7 +399,7 @@ const EngineModelTab: React.FC = () => {
   const handleStartDownload = () =>
     startEngineDownload(isGpuVariantPlatform() ? selectedVariant : 'cpu', true);
 
-  // Repair/Upgrade inherits installed variants；Download the target variant explicitly when switching variants andLinkage devices。
+  // Repair/Upgrade inherits installed variants; Download the target variant explicitly when switching variants andLinkage devices.
   const handleRepair = () => startEngineDownload(installedVariantOf());
 
   const handleSwitchVariant = (target: 'cpu' | 'cuda') => {
@@ -514,7 +511,7 @@ const EngineModelTab: React.FC = () => {
 
   const fasterStatus = engineStatuses.fasterWhisper;
   const installedVariant: 'cpu' | 'cuda' | undefined = fasterStatus?.variant;
-  // GPU Package only Win/Linux provide；Mandatory for other platforms cpu。
+  // GPU Package only Win/Linux provide; Mandatory for other platforms cpu.
   const gpuVariantAvailable = platform === 'win32' || platform === 'linux';
   const effectiveSelectedVariant: 'cpu' | 'cuda' = gpuVariantAvailable
     ? selectedVariant
@@ -532,13 +529,13 @@ const EngineModelTab: React.FC = () => {
     engineSettings.acknowledged.useLocalWhisper &&
     Boolean(engineSettings.acknowledged.whisperCommand.trim());
 
-  // safety net：Once the engine is confirmed ready/broken，clear immediately「Under detection」logo
+  // safety net: Once the engine is confirmed ready/broken, clear immediately "Under detection" logo
   useEffect(() => {
     if (verifying && (fasterInstalled || fasterBroken)) setVerifying(false);
   }, [verifying, fasterInstalled, fasterBroken]);
 
-  // Device options converge with installed variants：CPU The package is not exposed cuda（Can't use it，After avoiding wrong selection cublas Report an error）；
-  // GPU package(cuda) only provided auto/cpu/cuda；macOS Everlasting cuda。
+  // Device options converge with installed variants: CPU The package is not exposed cuda (Can't use it, After avoiding wrong selection cublas Report an error);
+  // GPU package(cuda) only provided auto/cpu/cuda; macOS Everlasting cuda.
   const deviceOptions =
     platform === 'darwin'
       ? ['auto', 'cpu']
@@ -546,7 +543,7 @@ const EngineModelTab: React.FC = () => {
         ? ['auto', 'cpu', 'cuda']
         : ['auto', 'cpu'];
 
-  // sherpa Show the ready status of each family in the group（Shared built-in runtime library，The difference is in the model）。
+  // sherpa Show the ready status of each family in the group (Shared built-in runtime library, The difference is in the model).
   const sherpaFamilies = SHERPA_FAMILIES.map((engine) => {
     if (engine === 'funasr') {
       return {
@@ -577,15 +574,15 @@ const EngineModelTab: React.FC = () => {
   });
   const sherpaAnyReady = sherpaFamilies.some((f) => f.modelsReady);
 
-  // left column「Cloud dictation」Group entry list（Brand singleton + Protocol default slot + Custom instance + Orphans tell the truth）。
+  // left column "Cloud dictation" Group entry list (Brand singleton + Protocol default slot + Custom instance + Orphans tell the truth).
   const cloudViews = useMemo(
     () => buildCloudViews(asr.providers),
     [asr.providers],
   );
 
   /**
-   * View normalization：'overview' for overview；historical legacy 'cloud'（Old single cloud portal）mapped to first
-   * Configured entries；cloud:* The hit list is a cloud view；The rest are in local view（Unknown value falls builtin）。
+   * View normalization: 'overview' for overview; historical legacy 'cloud' (Old single cloud portal) mapped to first
+   * Configured entries; cloud:* The hit list is a cloud view; The rest are in local view (Unknown value falls builtin).
    */
   const selectedRaw = selectedView as string;
   const isOverview = selectedRaw === 'overview';
@@ -604,9 +601,9 @@ const EngineModelTab: React.FC = () => {
     : 'builtin';
 
   /**
-   * The selected state continues to converge after the instance is loaded.：legacy 'cloud' Write back to new format；invalid cloud:* view
-   * （Custom entry deleted / Type is offline and has no orphan instances / old format id）Prioritize the first drop of the same type
-   * entry（Such as OpenAI Default slot），If there are no similar entries, then it will be dropped. builtin。
+   * The selected state continues to converge after the instance is loaded.: legacy 'cloud' Write back to new format; invalid cloud:* view
+   * (Custom entry deleted / Type is offline and has no orphan instances / old format id) Prioritize the first drop of the same type
+   * entry (Such as OpenAI Default slot), If there are no similar entries, then it will be dropped. builtin.
    */
   useEffect(() => {
     if (!asr.loaded) return;
@@ -634,7 +631,7 @@ const EngineModelTab: React.FC = () => {
     )
       return <Badge variant="secondary">{t('engines.statusUnknown')}</Badge>;
     if (view === 'sherpa') {
-      // group logo：Any family is considered available when it is ready；Otherwise, you will be prompted to download the model.（The runtime library is built-in，None"Not installed"state）。
+      // group logo: Any family is considered available when it is ready; Otherwise, you will be prompted to download the model. (The runtime library is built-in, None"Not installed"state).
       return sherpaAnyReady ? (
         readyBadge
       ) : (
@@ -689,7 +686,7 @@ const EngineModelTab: React.FC = () => {
         </Badge>
       );
     }
-    // builtin：Built-in runtime requires no installation；Not installed ggml When modeling, you are prompted to download the model.。
+    // builtin: Built-in runtime requires no installation; Not installed ggml When modeling, you are prompted to download the model..
     if ((systemInfo.modelsInstalled?.length ?? 0) > 0) return readyBadge;
     return (
       <Badge variant="outline" className="border-primary/40 text-primary">
@@ -712,14 +709,14 @@ const EngineModelTab: React.FC = () => {
       return 'pending';
     }
     if (view === 'localCli') return localCliReady ? 'ready' : 'pending';
-    // builtin：Built-in runtime is always available，But if no model is installed, it cannot be transferred.，Present as to-do。
+    // builtin: Built-in runtime is always available, But if no model is installed, it cannot be transferred., Present as to-do.
     return (systemInfo.modelsInstalled?.length ?? 0) > 0 ? 'ready' : 'pending';
   };
 
   const engineName = (view: LocalEngineView) => t(`engines.${view}.name`);
 
-  // Engine Featured Tags：sherpa group display FunASR / Qwen3-ASR / FireRedASR Three platforms，Let users see at a glance
-  // The engine supports all three platforms simultaneously；Other engine display capability keywords（Such as NVIDIA / high speed / Apple chip）。
+  // Engine Featured Tags: sherpa group display FunASR / Qwen3-ASR / FireRedASR Three platforms, Let users see at a glance
+  // The engine supports all three platforms simultaneously; Other engine display capability keywords (Such as NVIDIA / high speed / Apple chip).
   const engineTags = (view: LocalEngineView): string[] => {
     const raw = t(`engines.${view}.tags`, { returnObjects: true });
     return Array.isArray(raw) ? (raw as string[]) : [];
@@ -732,8 +729,8 @@ const EngineModelTab: React.FC = () => {
     persistDownloadSource(s);
   };
 
-  // Engine binary download source（GitHub / Domestic acceleration / GitCode）：in「Click to download/When upgrading」Select within the bubble，
-  // Unify the same bubble interaction with each model download source。
+  // Engine binary download source (GitHub / Domestic acceleration / GitCode): in "Click to download/When upgrading" Select within the bubble,
+  // Unify the same bubble interaction with each model download source.
   const binarySourceConfig: DownloadSourceConfig = {
     value: binarySource,
     options: (['github', 'ghproxy', 'gitcode'] as DownloadSource[]).map(
@@ -750,7 +747,7 @@ const EngineModelTab: React.FC = () => {
     onChange: (s) => handleBinarySourceChange(s as DownloadSource),
     label: t('engines.fasterWhisper.downloadSource'),
     confirmLabel: commonT('startDownload'),
-    // Copy link reflects target variant：Get the installed variant when installed（upgrade bubble），If not installed, take the current selection.（Install bubble）。
+    // Copy link reflects target variant: Get the installed variant when installed (upgrade bubble), If not installed, take the current selection. (Install bubble).
     getCopyUrl: (s) =>
       resolveModelDownloadUrl(
         'pyEngine',
@@ -792,7 +789,7 @@ const EngineModelTab: React.FC = () => {
     isImporting,
   };
 
-  // New custom OpenAI Compatible instance and jump to its entry（Name required，Base URL Optional）。
+  // New custom OpenAI Compatible instance and jump to its entry (Name required, Base URL Optional).
   const handleAddCustom = () => {
     const id = asr.addCustomInstance(
       ASR_OPENAI_COMPATIBLE,
@@ -810,7 +807,7 @@ const EngineModelTab: React.FC = () => {
     }
   };
 
-  // Overview data：local readiness / Number of cloud configurations / Starting path ready state
+  // Overview data: local readiness / Number of cloud configurations / Starting path ready state
   const localReadyCount = LOCAL_ENGINE_VIEWS.filter(
     (v) => engineTone(v) === 'ready',
   ).length;
@@ -886,7 +883,7 @@ const EngineModelTab: React.FC = () => {
 
   return (
     <TooltipProvider delayDuration={150}>
-      {/* Master-slave double column panel：left = Dictation engine checklist（Overview + local group + Cloud group），right = Details。 */}
+      {/* Master-slave double column panel: left = Dictation engine checklist (Overview + local group + Cloud group), right = Details. */}
       <div className="flex h-full min-h-0 flex-col gap-2">
         {engineOperation.error && (
           <div
@@ -962,7 +959,7 @@ const EngineModelTab: React.FC = () => {
               }
             />
             <nav className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto p-1.5">
-              {/* Overview first item：Unified floor-to-ceiling view of three configuration pages */}
+              {/* Overview first item: Unified floor-to-ceiling view of three configuration pages */}
               <button
                 type="button"
                 aria-current={isOverview ? 'true' : undefined}
@@ -1079,7 +1076,7 @@ const EngineModelTab: React.FC = () => {
                   </button>
                 );
               })}
-              {/* Fixed at the end of the cloud group「Add customization」：Access any OpenAI Compatible endpoints */}
+              {/* Fixed at the end of the cloud group "Add customization": Access any OpenAI Compatible endpoints */}
               <button
                 type="button"
                 onClick={() => setAddCustomOpen(true)}
@@ -1096,7 +1093,7 @@ const EngineModelTab: React.FC = () => {
             </nav>
           </Panel>
 
-          {/* right column：Select engine runtime / Cloud service provider configuration + Model list（Independent vertical scrolling） */}
+          {/* right column: Select engine runtime / Cloud service provider configuration + Model list (Independent vertical scrolling) */}
           <Panel className="min-h-0 overflow-hidden">
             <div className="flex flex-none flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2.5">
               <div className="min-w-0">
@@ -1109,7 +1106,7 @@ const EngineModelTab: React.FC = () => {
                         : activeCloudView.label
                       : engineName(effectiveLocalView)}
                 </h2>
-                {/* Default slot/Custom entries are subtitled with the full name of the type（Indicate agreement ownership） */}
+                {/* Default slot/Custom entries are subtitled with the full name of the type (Indicate agreement ownership) */}
                 {isOverview && (
                   <p className="text-xs text-muted-foreground">
                     {t('engines.overview.subtitle')}
@@ -1152,7 +1149,7 @@ const EngineModelTab: React.FC = () => {
             <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3">
               {renderRuntimePanel()}
 
-              {/* sherpa The group's model manifest is rendered inline by the group panel；Cloud service provider has no local model list（The model is configured within the panel）。 */}
+              {/* sherpa The group's model manifest is rendered inline by the group panel; Cloud service provider has no local model list (The model is configured within the panel). */}
               {!isOverview &&
                 !activeCloudView &&
                 effectiveLocalView !== 'sherpa' && (

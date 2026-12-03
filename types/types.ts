@@ -264,6 +264,8 @@ export interface PipelineComposeConfig {
   videoQuality?: VideoQuality;
   /** Burn-in encoder mode (falls back to global composition preferences if omitted; automatically falls back to CPU if hardware encoding is unavailable at runtime) */
   encoderMode?: EncoderMode;
+  /** Horizontally mirror/flip the video before burning subtitles (default false) */
+  mirrorVideo?: boolean;
 }
 
 /** Manual checkpoint mode */

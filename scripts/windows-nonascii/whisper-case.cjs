@@ -1,10 +1,13 @@
 'use strict';
 /**
- * single built-in whisper.cpp addon Probe use case（One process per use case，see lib.mjs of runCase）。
- * stdin incoming UTF-8 JSON：{ addon, model, audio, vadModel }；The result ends with `RESULT:<json>` Print。
+ * Single built-in whisper.cpp addon probe case (one process per case; see
+ * runCase in lib.mjs).
+ * stdin receives UTF-8 JSON: { addon, model, audio, vadModel }. The result is
+ * printed with `RESULT:<json>` at the end.
  *
- * Note addon Can't read fname_inp Only when pointing to audio stderr Print
- * `error: failed to read audio file` then continue，Promise still resolve，Just without any segmentation。
+ * If the addon cannot read the audio specified by fname_inp, it prints
+ * `error: failed to read audio file` to stderr and continues; the Promise still
+ * resolves, but no segments are produced.
  */
 const fs = require('node:fs');
 

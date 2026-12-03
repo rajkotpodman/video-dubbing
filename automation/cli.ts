@@ -72,7 +72,7 @@ async function main() {
     console.log(
       op
         ? `${op.description}\n${JSON.stringify((zodToJsonSchema as Function)(op.schema), null, 2)}`
-        : `Video Dubbing CLI\n\nUsage: video-dubbing <group> <command> [--input-json file|-] [--json] [--wait]\n       video-dubbing transcribe --files '["/absolute/audio.mp3"]' --model tiny --wait\n       video-dubbing mcp\n       video-dubbing setup cli|mcp --client codex|claude [--install]\n\nCommands:\n${operations.map((o) => `  ${o.name.replace('.', ' ')}  ${o.description}`).join('\n')}`,
+        : `Video Dubbing CLI\n\nUsage: video-dubbing <group> <command> [--input-json file|-] [--json] [--wait] [--timeout 10800000]\n       video-dubbing transcribe --files '["/absolute/audio.mp3"]' --model tiny --wait\n       video-dubbing mcp\n       video-dubbing setup cli|mcp --client codex|claude [--install]\n\nOptions:\n  --wait             Wait for async jobs to reach a terminal or review state\n  --timeout <ms>     Wait timeout in ms (default: 10800000 / 3 hours for long videos)\n\nCommands:\n${operations.map((o) => `  ${o.name.replace('.', ' ')}  ${o.description}`).join('\n')}`,
     );
     return;
   }
@@ -91,7 +91,7 @@ async function main() {
   const parsed = op.schema.parse(input);
   let result = await client.call(name, parsed);
   if (wait && result?.id && ['queued', 'running'].includes(result.status)) {
-    const deadline = Date.now() + (Number(timeout) || 3600000);
+    const deadline = Date.now() + (Number(timeout) || 10800000);
     while (
       !['completed', 'failed', 'cancelled', 'interrupted', 'review'].includes(
         result.status,

@@ -364,7 +364,7 @@ export default function QualityReviewPanel(p: Props) {
                   {q('noAi')}{' '}
                   <Link
                     className="text-primary underline"
-                    href={`/${router.query.locale || 'zh'}/translation`}
+                    href={`/${router.query.locale || 'en'}/translation`}
                   >
                     {q('configure')}
                   </Link>

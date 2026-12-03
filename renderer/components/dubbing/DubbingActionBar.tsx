@@ -13,7 +13,6 @@ import type { UseDubbingReturn } from '../../hooks/useDubbing';
 import {
   TTS_AZURE_SPEECH,
   TTS_ELEVENLABS,
-  TTS_VOLCENGINE,
 } from '../../../types/ttsProvider';
 
 function baseName(p: string): string {
@@ -58,7 +57,7 @@ export default function DubbingActionBar({
   const estChars = allDone
     ? charEstimate.totalChars
     : charEstimate.pendingChars;
-  // Cloud engines: append billing basis hints (Azure includes SSML overhead / ElevenLabs byte inflation / Volcengine character edition).
+  // Cloud engines: append billing basis hints where request billing differs from text length.
   const billingHint =
     activeEngine?.kind === 'cloud'
       ? [
@@ -68,9 +67,6 @@ export default function DubbingActionBar({
             : null,
           activeEngine.providerType === TTS_ELEVENLABS
             ? t('charBillingEleven')
-            : null,
-          activeEngine.providerType === TTS_VOLCENGINE
-            ? t('charBillingVolc')
             : null,
         ]
           .filter(Boolean)

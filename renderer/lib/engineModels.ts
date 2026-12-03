@@ -264,7 +264,7 @@ function isFasterWhisperRunnable(info: EngineModelInfo | undefined): boolean {
  * Only includes engines whose "engine runtime is installed" -- having only downloaded models without the corresponding engine cannot transcribe, so they are filtered out from task selection.
  * - builtin: installed ggml models (built-in runtime, always runnable)
  * - fasterWhisper: installed ct2 models, and engine package is installed (`pythonEngineStatus.state === 'ready'`)
- * - funasr / qwen / fireRedAsr / parakeet: requires VAD ready + at least one model.
+ * - parakeet: requires VAD ready + at least one model.
  *   The shared sherpa-onnx runtime library is now bundled with the installer (see sherpaLibPaths / fetch-sherpa-native)
  *   and no longer requires separate installation, so the criteria match the engine page (`is*Ready()` = built-in VAD + model)
  *   without checking `*EngineInstalled` -- otherwise an inconsistency arises where "the engine page shows ready, but the task page dropdown omits it".
@@ -284,21 +284,6 @@ export function getEngineModelGroups(
   const ct2 = info?.fasterWhisperModelsInstalled ?? [];
   if (ct2.length && isFasterWhisperRunnable(info)) {
     groups.push({ engine: 'fasterWhisper', models: ct2 });
-  }
-
-  const funasrAsr = info?.funasrAsrModelsInstalled ?? [];
-  if (info?.funasrVadInstalled && funasrAsr.length) {
-    groups.push({ engine: 'funasr', models: funasrAsr });
-  }
-
-  const qwenModels = info?.qwenModelsInstalled ?? [];
-  if (info?.qwenVadInstalled && qwenModels.length) {
-    groups.push({ engine: 'qwen', models: qwenModels });
-  }
-
-  const fireRedModels = info?.fireRedModelsInstalled ?? [];
-  if (info?.fireRedVadInstalled && fireRedModels.length) {
-    groups.push({ engine: 'fireRedAsr', models: fireRedModels });
   }
 
   const parakeetModels = info?.parakeetModelsInstalled ?? [];
@@ -346,21 +331,6 @@ export function hasAnyModelAnyEngine(
   if (
     (info?.fasterWhisperModelsInstalled?.length ?? 0) > 0 &&
     isFasterWhisperRunnable(info)
-  ) {
-    return true;
-  }
-  if (
-    info?.funasrVadInstalled &&
-    (info?.funasrAsrModelsInstalled?.length ?? 0) > 0
-  ) {
-    return true;
-  }
-  if (info?.qwenVadInstalled && (info?.qwenModelsInstalled?.length ?? 0) > 0) {
-    return true;
-  }
-  if (
-    info?.fireRedVadInstalled &&
-    (info?.fireRedModelsInstalled?.length ?? 0) > 0
   ) {
     return true;
   }

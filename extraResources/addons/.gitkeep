@@ -1,1 +1,1 @@
-# Keep directory placeholder：addon.node / addon.coreml.node / addon.vulkan.node by scripts/fetch-whisper-addon.mjs Implement on demand（see .gitignore）。
+# Keep directory placeholders for addon.node, addon.coreml.node, and addon.vulkan.node. They are created on demand by scripts/fetch-whisper-addon.mjs (see .gitignore).

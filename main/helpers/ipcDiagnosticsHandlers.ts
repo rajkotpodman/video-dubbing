@@ -174,10 +174,6 @@ function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-function uiLanguage(): 'zh' | 'en' {
-  return store.get('settings')?.language === 'zh' ? 'zh' : 'en';
-}
-
 function defaultSaveDir(): string {
   for (const name of ['downloads', 'documents', 'home'] as const) {
     try {
@@ -302,15 +298,12 @@ export function setupDiagnosticsHandlers(mainWindow: BrowserWindow): void {
     } catch {
       // Issues can still be filed without GPU info
     }
-    return buildIssueUrl(
-      {
-        appVersion: app.getVersion(),
-        os: `${system.os.platform} ${system.os.release} (${system.os.arch})`,
-        cpuModel: system.cpu.model,
-        gpuNames,
-        latestCrash: latestCrashLine(),
-      },
-      uiLanguage(),
-    );
+    return buildIssueUrl({
+      appVersion: app.getVersion(),
+      os: `${system.os.platform} ${system.os.release} (${system.os.arch})`,
+      cpuModel: system.cpu.model,
+      gpuNames,
+      latestCrash: latestCrashLine(),
+    });
   });
 }

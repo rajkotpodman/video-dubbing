@@ -1,13 +1,18 @@
 /**
- * Windows Common tool for Chinese path verification scripts（probe probe-*.mjs Shared with subsequent assertion scripts）。
+ * Shared utilities for the Windows Chinese-path verification scripts
+ * (probe-*.mjs and the following assertion scripts).
  *
- * background：Native library（sherpa-onnx of FileExists / ReadWave / WriteWave，whisper.cpp audio decoding）
- * Use narrow characters API open file，in africa UTF-8 code page Windows Cannot open path containing Chinese characters。
- * The Chinese username will make the default installation directory、userData、%TEMP% All in Chinese。Here is a directory containing Chinese
- * simulate this environment。
+ * Background: the native libraries (sherpa-onnx FileExists/ReadWave/WriteWave
+ * and whisper.cpp audio decoding) use narrow-character APIs to open files,
+ * so Windows cannot open paths containing Chinese characters when it is not
+ * using the UTF-8 code page.
+ * A Chinese Windows username may place the default installation directory,
+ * userData, and %TEMP% under a Chinese path. These utilities create a directory
+ * with a Chinese name to simulate that environment.
  *
- * Each use case runs in a separate child process：The native library writes directly to stderr information（For example `vad is nullptr`）
- * In order to accurately attribute the corresponding application cases，It will not be overwhelmed by a case's native crash, even if it is a script.。
+ * Each case runs in a separate child process; native libraries write directly
+ * to stderr (for example, `vad is nullptr`). This avoids a native crash from
+ * one case affecting attribution of the other application cases.
  */
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -24,10 +29,10 @@ export const repoRoot = path.resolve(
   '..',
 );
 
-/** in any ANSI The code page contains non ASCII character directory name，Simulate Chinese username。 */
+/** Use a non-ASCII directory name with any ANSI code page to simulate a Chinese username. */
 export const NON_ASCII_DIR = 'Chinese users-test';
 
-/** with scripts/fetch-sherpa-native.mjs of getPlatformKey() consistent。 */
+/** with scripts/fetch-sherpa-native.mjs of getPlatformKey() consistent. */
 export function sherpaPlatformKey() {
   const arch = process.arch === 'ia32' ? 'ia32' : process.arch;
   if (process.platform === 'win32') {
@@ -37,7 +42,7 @@ export function sherpaPlatformKey() {
   return `linux-${arch}`;
 }
 
-/** sherpa Native library directory：Prioritize environment variables，Otherwise take fetch-sherpa-native.mjs landing directory。 */
+/** Sherpa native library directory: prioritize environment variables; otherwise use the fetch-sherpa-native.mjs output directory. */
 export function sherpaLibDir() {
   return (
     process.env.SHERPA_ONNX_LIB_DIR ||
@@ -66,7 +71,7 @@ function regValue(name) {
   return m ? m[1] : null;
 }
 
-/** Machine information；Windows Upper band ANSI / OEM code page（ACP for 65001 means enabled UTF-8 code page）。 */
+/** Machine information;Windows Upper band ANSI / OEM code page(ACP for 65001 means enabled UTF-8 code page). */
 export function machineInfo() {
   const info = {
     platform: process.platform,
@@ -81,7 +86,7 @@ export function machineInfo() {
   return info;
 }
 
-/** Create a new pair of working directories：ascii（control）with nonAscii（Contains Chinese directory name）。 */
+/** Create a new pair of working directories:ascii(control)with nonAscii(Contains Chinese directory name). */
 export function prepareWorkDirs(label) {
   const base = process.env.RUNNER_TEMP || os.tmpdir();
   const root = path.join(base, `smartsub-nonascii-${label}-${process.pid}`);
@@ -127,7 +132,7 @@ function ffmpegPath() {
   return 'ffmpeg';
 }
 
-/** Generated using the included real-person voice samples 16kHz mono PCM16 wav（The same format as the temporary audio used for transcribe by the app）。 */
+/** Generated using the included real-person voice samples 16kHz mono PCM16 wav(The same format as the temporary audio used for transcribe by the app). */
 export function makeSpeechWav(dest) {
   const src = path.join(repoRoot, 'extraResources', 'sample-onboarding.mp3');
   const r = spawnSync(
@@ -154,7 +159,7 @@ export function makeSpeechWav(dest) {
   return dest;
 }
 
-/** child process environment：Add the native library directory to PATH（Windows on PATH The key name case is not fixed）。 */
+/** child process environment:Add the native library directory to PATH(Windows on PATH The key name case is not fixed). */
 export function childEnv(extra = {}) {
   const env = { ...process.env, ...extra };
   const libDir = extra.SHERPA_ONNX_LIB_DIR || process.env.SHERPA_ONNX_LIB_DIR;
@@ -167,8 +172,8 @@ export function childEnv(extra = {}) {
 }
 
 /**
- * Run a use case script in a separate child process：payload by stdin to UTF-8 JSON incoming（Avoid command line
- * Parameter encoding problem），The use case script converts the results to `RESULT:<json>` print to stdout the last line of。
+ * Run a use case script in a separate child process:payload by stdin to UTF-8 JSON incoming(Avoid command line
+ * Parameter encoding problem),The use case script converts the results to `RESULT:<json>` print to stdout the last line of.
  */
 export function runCase(
   script,
@@ -203,12 +208,12 @@ export function runCase(
   };
 }
 
-/** stderr The number of rows in which a certain feature string appears。 */
+/** stderr The number of rows in which a certain feature string appears. */
 export function countLines(text, pattern) {
   return text.split(/\r?\n/).filter((l) => pattern.test(l)).length;
 }
 
-/** stderr The first few lines after deduplication（Exclude specified characteristics），Used to show the specific reasons given by the native library。 */
+/** stderr The first few lines after deduplication(Exclude specified characteristics),Used to show the specific reasons given by the native library. */
 export function sampleLines(text, { exclude, limit = 6 } = {}) {
   const seen = new Set();
   const out = [];
@@ -223,8 +228,8 @@ export function sampleLines(text, { exclude, limit = 6 } = {}) {
 }
 
 /**
- * assertion collector：One failure does not interrupt，Run through them all and then summarize them（process.exitCode Pressed by the caller failed settings）。
- * Output each item PASS / FAIL，and reserved to job summary Use。
+ * assertion collector:One failure does not interrupt,Run through them all and then summarize them(process.exitCode Pressed by the caller failed settings).
+ * Output each item PASS / FAIL,and reserved to job summary Use.
  */
 export function createChecks() {
   const rows = [];
@@ -237,7 +242,7 @@ export function createChecks() {
       );
       return Boolean(ok);
     },
-    /** Information for reference only，Not counted as passing / failed */
+    /** Information for reference only,Not counted as passing / failed */
     note(message) {
       console.log(`INFO  ${message}`);
     },
@@ -247,7 +252,7 @@ export function createChecks() {
   };
 }
 
-/** append to GitHub Actions of job summary（Ignored when running locally）。 */
+/** append to GitHub Actions of job summary(Ignored when running locally). */
 export function appendSummary(markdown) {
   const file = process.env.GITHUB_STEP_SUMMARY;
   if (file) fs.appendFileSync(file, `${markdown}\n`);

@@ -2,7 +2,6 @@ import os from 'os';
 import path from 'path';
 import fs from 'fs';
 import {
-  TTS_XIAOMI_MIMO,
   isTtsProviderConfigured,
   type TtsProvider,
 } from '../../../types/ttsProvider';
@@ -38,7 +37,7 @@ export async function testTtsConnection(
   );
   try {
     const result = await synthesizeSegment(provider, {
-      text: provider.type === TTS_XIAOMI_MIMO ? '\u4f60\u597d' : 'Hello',
+      text: 'Hello',
       voice,
       outWavPath,
       signal: AbortSignal.timeout(TEST_TIMEOUT_MS),

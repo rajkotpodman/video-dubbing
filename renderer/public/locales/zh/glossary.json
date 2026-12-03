@@ -50,12 +50,10 @@
   },
   "traditionalGuide": {
     "title": "Configure terminology for machine translation at the provider",
-    "description": "Local glossaries do not modify results from traditional providers such as Baidu, Aliyun, Volcano, or Tencent. Configure a provider glossary in its console when supported.",
+    "description": "Local glossaries apply to AI translation providers that support glossary terms. Configure provider-specific glossaries in the service console when available.",
     "providers": {
-      "baidu": "Baidu Translate",
-      "aliyun": "Aliyun",
-      "volc": "Volcano Engine",
-      "tencent": "Tencent Cloud"
+      "deeplApi": "DeepL API",
+      "googleCloud": "Google Cloud Translation"
     }
   },
   "search": {

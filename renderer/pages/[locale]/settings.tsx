@@ -168,7 +168,6 @@ const Settings = () => {
         cause instanceof Error ? cause.message : String(cause || message),
       retry,
     });
-  const [currentLanguage, setCurrentLanguage] = useState(router.locale);
   const [customLanguages, setCustomLanguages] = useState<CustomLanguage[]>([]);
   const [tempDir, setTempDir] = useState('');
   const [customTempDir, setCustomTempDir] = useState('');
@@ -220,7 +219,6 @@ const Settings = () => {
           supportedLanguage.map((language) => language.value),
         ),
       );
-      setCurrentLanguage(settings.language || router.locale);
       setUseCustomTempDir(settings.useCustomTempDir || false);
       setCustomTempDir(settings.customTempDir || '');
       setStorageRoot(settings.storageRoot || '');
@@ -246,13 +244,6 @@ const Settings = () => {
       const newBase = String(settings.storageRoot || userDataPath);
       if (oldBase && newBase && oldBase !== newBase)
         setStorageMoveDialog({ oldBase, newBase });
-      if (
-        typeof settings.language === 'string' &&
-        settings.language !== i18n.language
-      )
-        void router
-          .push(`/${settings.language}/settings`)
-          .catch((cause) => reportError(t('saveFailed'), cause));
     },
   );
   useNavigationGuard('settings-save', {
@@ -313,14 +304,6 @@ const Settings = () => {
     customTempDir,
     useCustomTempDir,
   ]);
-
-  useEffect(() => {
-    setCurrentLanguage(i18n.language);
-  }, [i18n.language]);
-
-  const handleLanguageChange = async (value) => {
-    await persistence.persist({ language: value });
-  };
 
   const handleClearConfig = async () => {
     try {
@@ -870,22 +853,6 @@ const Settings = () => {
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="flex items-center justify-between">
-              <span>{t('changeLanguage')}</span>
-              <Select
-                onValueChange={handleLanguageChange}
-                value={currentLanguage}
-              >
-                <SelectTrigger className="w-[180px]">
-                  <SelectValue placeholder={t('selectLanguage')} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="zh">{t('chinese')}</SelectItem>
-                  <SelectItem value="en">{t('english')}</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
             <CustomLanguageManager
               languages={customLanguages}
               onSave={(next) => {

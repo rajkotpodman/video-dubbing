@@ -465,6 +465,14 @@ export async function runComposeJob(
           ? { mode: 'soft', subtitlePath: subtitle.subtitlePath }
           : { mode: 'none' };
 
+    const mirrorEncoding =
+      config.mirrorVideo && subtitle.mode !== 'hard'
+        ? (() => {
+            const enc = buildCpuEncoding('original', mediaInfo.height || 0);
+            return { encoderArgs: enc.args, needsNv12: enc.needsNv12 };
+          })()
+        : undefined;
+
     // This directory is unique to the job; never use an external ID as a path.
     const planOptions = { tempTag: 'audio' };
     const plan = buildComposePlan(
@@ -476,6 +484,8 @@ export async function runComposeJob(
         embeddedSubtitles,
         audioCodecs: mediaInfo.audioCodecs,
         hasOriginalAudio,
+        mirrorVideo: config.mirrorVideo,
+        mirrorEncoding,
       },
       planOptions,
     );
@@ -533,6 +543,7 @@ export async function runComposeJob(
             audio,
             hasOriginalAudio,
             audioCodecs: mediaInfo.audioCodecs,
+            mirrorVideo: config.mirrorVideo,
           },
           planOptions,
         );

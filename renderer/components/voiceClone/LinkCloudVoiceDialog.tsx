@@ -201,7 +201,7 @@ export default function LinkCloudVoiceDialog({
           <p className="text-xs text-muted-foreground">{t('linkIntro')}</p>
 
           {/* Engine switcher */}
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 gap-2">
             {(
               [
                 {
@@ -209,12 +209,6 @@ export default function LinkCloudVoiceDialog({
                   enabled: !!elevenProvider,
                   title: t('engineElevenlabs'),
                   hint: elevenProvider ? null : t('engineElevenNeedProvider'),
-                },
-                {
-                  id: 'volcengine' as const,
-                  enabled: !!volcProvider,
-                  title: t('engineVolcengine'),
-                  hint: volcProvider ? null : t('engineVolcNeedProvider'),
                 },
               ] satisfies Array<{
                 id: 'elevenlabs' | 'volcengine';

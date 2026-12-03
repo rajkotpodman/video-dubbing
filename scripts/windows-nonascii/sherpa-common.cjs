@@ -1,6 +1,7 @@
 'use strict';
 /**
- * sherpa-onnx use case script（probe sherpa-case.cjs Verification verify-sherpa-case.cjs）Shared gadgets。
+ * Shared utilities for sherpa-onnx use-case scripts
+ * (probe-sherpa.cjs and verify-sherpa-case.cjs).
  */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -10,14 +11,14 @@ const WINDOW = 512;
 
 const message = (e) => String((e && e.message) || e);
 
-/** Print `RESULT:<json>`；Exit in callback，Ensure that the results in the pipeline have been written out（worker_threads Use case otherwise the process will hang）。 */
+/** Print `RESULT:<json>`;Exit in callback,Ensure that the results in the pipeline have been written out(worker_threads Use case otherwise the process will hang). */
 function emit(result) {
   process.stdout.write(`RESULT:${JSON.stringify(result)}\n`, () =>
     process.exit(0),
   );
 }
 
-/** from stdin read UTF-8 JSON（Avoid encoding issues with command line arguments）。 */
+/** from stdin read UTF-8 JSON(Avoid encoding issues with command line arguments). */
 function readPayload() {
   return JSON.parse(fs.readFileSync(0, 'utf8'));
 }
@@ -44,10 +45,10 @@ function vadConfig(model) {
   };
 }
 
-/** Use given VAD Model path creation Silero VAD，feed wav（Native readWave），Count the number of speech segments。 */
+/** Use given VAD Model path creation Silero VAD,feed wav(Native readWave),Count the number of speech segments. */
 function runVad(sherpa, model, audio) {
   const vad = new sherpa.Vad(vadConfig(model), 60);
-  // with worker consistent：First reset()，When the handle is empty, it will be printed here. `vad is nullptr`。
+  // with worker consistent:First reset(),When the handle is empty, it will be printed here. `vad is nullptr`.
   vad.reset();
   const wave = sherpa.readWave(audio, false);
   let segments = 0;
@@ -67,7 +68,7 @@ function runVad(sherpa, model, audio) {
   return { ok: true, segments, seconds: wave.samples.length / SAMPLE_RATE };
 }
 
-/** with sherpa-worker.js of denoise() The same configuration。 */
+/** with sherpa-worker.js of denoise() The same configuration. */
 function createDenoiser(sherpa, model) {
   return new sherpa.OfflineSpeechDenoiser({
     model: { gtcrn: { model }, numThreads: 1, debug: 0 },
@@ -75,10 +76,10 @@ function createDenoiser(sherpa, model) {
 }
 
 /**
- * to worker_threads run real sherpa-worker.js Concurrent request，wait until done / error。
- * （The same copy in the application worker running on Electron utilityProcess，in the log
- * `asr worker stderr: vad is nullptr` i.e. from here。）
- * Return { ok: true, message } or { ok: false, error }。
+ * to worker_threads run real sherpa-worker.js Concurrent request,wait until done / error.
+ * (The same copy in the application worker running on Electron utilityProcess,in the log
+ * `asr worker stderr: vad is nullptr` i.e. from here.)
+ * Return { ok: true, message } or { ok: false, error }.
  */
 function runWorker(repoRoot, request, timeoutMs = 90000) {
   return new Promise((resolve) => {
@@ -113,7 +114,7 @@ function runWorker(repoRoot, request, timeoutMs = 90000) {
   });
 }
 
-/** detectSpeech Request（with probe、Verify that they share the same group VAD parameters）。 */
+/** detectSpeech Request(with probe,Verify that they share the same group VAD parameters). */
 function detectSpeechRequest(audioFile, vadModel) {
   return {
     type: 'detectSpeech',

@@ -23,7 +23,7 @@ import { resolveModelDownloadUrl } from 'lib/resolveModelDownloadUrl';
 
 type FireRedModelId = 'fire-red-asr-large-zh-en';
 
-/** fireRed Model download source（with main process FireRedModelSource consistent）：Domestic priority ModelScope。 */
+/** fireRed Model download source (with main process FireRedModelSource consistent): Domestic priority ModelScope. */
 type FireRedModelSource = 'modelscope' | 'ghproxy' | 'github';
 const FIRERED_MODEL_SOURCES: FireRedModelSource[] = [
   'modelscope',
@@ -114,7 +114,7 @@ const FireRedModelSection: React.FC<{ onUpdate?: () => void }> = ({
     status?.models.find((m) => m.id === 'fire-red-asr-large-zh-en')
       ?.installed ?? false;
 
-  // Download source at「When clicking download」Select within the bubble（Unified with each engine）。
+  // Download source at "When clicking download" Select within the bubble (Unified with each engine).
   const sourceConfig: DownloadSourceConfig = {
     value: source,
     options: FIRERED_MODEL_SOURCES.map((s) => ({

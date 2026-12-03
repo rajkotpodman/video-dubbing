@@ -1,7 +1,6 @@
 import {
   Provider,
   PROVIDER_TYPES,
-  TENCENT_DEFAULT_REQUEST_INTERVAL_SECONDS,
   defaultSystemPrompt,
   DEFAULT_AI_BATCH_SIZE,
   DEFAULT_AI_BATCH_CONCURRENCY,
@@ -11,14 +10,12 @@ import {
 
 const FREE_PROVIDER_IDS = [
   'autoFree',
-  'youdaoFree',
   'bingFree',
   'googleFree',
   'deeplx',
 ];
-// autoFree fallback chain: only migrate chains still equal to the legacy default; preserve user-customized chains as-is
-const LEGACY_FREE_FALLBACK_CHAIN = 'bingFree,googleFree,deeplx';
-const YOUDAO_FREE_FALLBACK_CHAIN = 'youdaoFree,bingFree,googleFree,deeplx';
+const FREE_FALLBACK_IDS = new Set(['bingFree', 'googleFree', 'deeplx']);
+const DEFAULT_FREE_FALLBACK_CHAIN = 'bingFree,googleFree,deeplx';
 const LEGACY_AI_BATCH_SIZE = 1;
 const LEGACY_AI_BATCH_CONCURRENCY = 1;
 const LEGACY_AI_BATCH_DEFAULTS: Record<string, number> = {
@@ -36,28 +33,20 @@ function shouldUpdateSystemPrompt(currentPrompt: string | undefined): boolean {
   );
 }
 
-function withTencentRateLimitDefaults(provider: any): any {
-  if (provider.type !== 'tencent') return provider;
-
-  const currentInterval = Number(provider.requestInterval || 0);
-  if (currentInterval > 0) return provider;
-
-  return {
-    ...provider,
-    requestInterval: TENCENT_DEFAULT_REQUEST_INTERVAL_SECONDS,
-  };
-}
-
-/** Upgrade uncustomized legacy default chains (ignoring whitespace) to put Youdao first; leave all other values unchanged. */
-function withYoudaoFreeFallbackChain(provider: any): any {
+/** Remove removed/unknown sources from persisted free fallback chains. */
+function withSupportedFreeFallbacks(provider: any): any {
   if (provider.type !== 'autoFree') return provider;
   if (typeof provider.fallbackChain !== 'string') return provider;
-  if (
-    provider.fallbackChain.replace(/\s+/g, '') !== LEGACY_FREE_FALLBACK_CHAIN
-  ) {
-    return provider;
-  }
-  return { ...provider, fallbackChain: YOUDAO_FREE_FALLBACK_CHAIN };
+  const fallbacks = provider.fallbackChain
+    .split(',')
+    .map((id: string) => id.trim())
+    .filter((id: string) => FREE_FALLBACK_IDS.has(id));
+  const fallbackChain = fallbacks.length
+    ? Array.from(new Set(fallbacks)).join(',')
+    : DEFAULT_FREE_FALLBACK_CHAIN;
+  return fallbackChain === provider.fallbackChain
+    ? provider
+    : { ...provider, fallbackChain };
 }
 
 function withFreeRateLimitDefaults(provider: any): any {
@@ -140,8 +129,6 @@ export function migrateProviders(oldProviders: any[]): Provider[] {
         ...provider,
         isAi: template.isAi || false,
         batchConcurrency: provider.batchConcurrency || 1,
-        ...(provider.type === 'baidu' && { batchSize: 18 }),
-        ...(provider.type === 'volc' && { batchSize: 16 }),
         ...(provider.type === 'azure' && { batchSize: 50 }),
         ...(template.isAi && {
           useBatchTranslation: false,
@@ -162,12 +149,8 @@ export function migrateProviders(oldProviders: any[]): Provider[] {
             }),
         }),
       };
-      return withTencentRateLimitDefaults(
-        withFreeRateLimitDefaults(
-          withYoudaoFreeFallbackChain(
-            withAiPerformanceDefaults(migrated, template),
-          ),
-        ),
+      return withFreeRateLimitDefaults(
+        withSupportedFreeFallbacks(withAiPerformanceDefaults(migrated, template)),
       );
     });
 

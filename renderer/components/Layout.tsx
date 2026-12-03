@@ -638,16 +638,19 @@ const Layout = ({ children }) => {
 
   // Check engine, model, and service health
   useEffect(() => {
+    const ipc = window.ipc;
+    if (!ipc) return;
+
     let disposed = false;
     const checkHealth = async () => {
       try {
         const [info, asrProviders, transProviders, ttsProviders, health] =
           await Promise.all([
-            window.ipc.invoke('getSystemInfo', null),
-            window.ipc.invoke('getAsrProviders'),
-            window.ipc.invoke('getTranslationProviders'),
-            window.ipc.invoke('getTtsProviders'),
-            window.ipc.invoke('getProviderHealth'),
+            ipc.invoke('getSystemInfo', null),
+            ipc.invoke('getAsrProviders'),
+            ipc.invoke('getTranslationProviders'),
+            ipc.invoke('getTtsProviders'),
+            ipc.invoke('getProviderHealth'),
           ]);
         if (!disposed) {
           setHealthError(false);
@@ -682,7 +685,7 @@ const Layout = ({ children }) => {
     };
     checkHealth();
     const interval = setInterval(checkHealth, 10000);
-    const cleanupDownload = window.ipc.on(
+    const cleanupDownload = ipc.on(
       'downloadProgress',
       (_model: string, progress: number) => {
         if (progress === 1) void checkHealth();

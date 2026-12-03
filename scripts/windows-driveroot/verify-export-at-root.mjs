@@ -1,25 +1,34 @@
 #!/usr/bin/env node
 /**
- * issue #590 Return（assert）：When the video is located in the root directory of the drive letter，「Export subtitles」The staged release process must be successful。
+ * issue #590 assertion: when a video is in a drive-letter root, exporting
+ * subtitles through the staged publishing process must succeed.
  *
- * What is running is the real implementation in the application，Not a copy（by ../windows-nonascii/ts-require.cjs Direct loading .ts Source code）。
- * call chain with main/helpers/taskRuns/adapters.ts consistent：
- *   exportSubtitles()  desired = path.join(<The directory where the video is located>, `${name}.srt`)
- *   publish()          createComposeOutput(desired, [video]) → copyIndependent(Source subtitles, output.staged)
+ * This runs the application's real implementation, not a copy (loaded directly
+ * from the .ts source through ../windows-nonascii/ts-require.cjs).
+ * The call chain matches main/helpers/taskRuns/adapters.ts:
+ *   exportSubtitles()  desired = path.join(<video directory>, `${name}.srt`)
+ *   publish()          createComposeOutput(desired, [video]) →
+ *                      copyIndependent(source subtitles, output.staged)
  *                      → output.publish() → output.cleanup()
- * <The directory where the video is located> That is wrapFileObject().directory = path.dirname(filePath)：video in F:\ The root directory is `F:\`。
+ * <video directory> is wrapFileObject().directory = path.dirname(filePath):
+ * a video in the root of F:\ has directory `F:\`.
  *
- * Run three groups on each writable volume root：
- *   - The video is directly in the root directory of the drive letter（#590 scene）；
- *   - Video subfolder in the root directory of the drive letter（control，Users report this situation and everything works fine）；
- *   - ensureDirectorySync Directly act on the root volume and directories that do not yet exist under the root volume（Download catalog videoDownload/scheduler.ts
- *     using the same primitive）。
- * before repair（createComposeOutput directly fs.mkdirSync(parent, { recursive: true })），The first group is in
- * `EPERM: operation not permitted, mkdir 'D:\\'` Failed everywhere，The rest passes；All should pass after repair，
- * and not stay .smartsub-compose-* Temporary directory。
+ * Run three groups on each writable volume root:
+ *   - the video is directly in the drive-letter root (#590 scenario);
+ *   - the video is in a subfolder of the drive-letter root (control; users
+ *     report that this case works);
+ *   - ensureDirectorySync acts directly on the volume root and on directories
+ *     that do not yet exist below the root (the videoDownload/scheduler.ts
+ *     download catalog uses the same primitive).
+ * Before the fix (createComposeOutput called fs.mkdirSync(parent, { recursive: true })
+ * directly), the first group consistently failed with
+ * `EPERM: operation not permitted, mkdir 'D:\\'`, while the others passed.
+ * Everything should pass after the fix, and no .smartsub-compose-* staging
+ * directory should remain.
  *
- * Not Windows No drive letter root directory，skip directly（DRIVE_ROOTS Specify a directory to rehearse the script itself locally）。
- * exit code：Any assertion that fails is not 0。
+ * Skip directly when the platform has no drive-letter root. Set DRIVE_ROOTS
+ * to specify a directory for a local rehearsal.
+ * Exit code: any failed assertion returns a nonzero status.
  */
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -64,7 +73,7 @@ if (!roots.length) {
   process.exit(0);
 }
 
-/** adapters.ts inside publish() call chain（verifyInput Hooks only exist within the task context，Omit here）。 */
+/** adapters.ts inside publish() call chain(verifyInput Hooks only exist within the task context,Omit here). */
 async function publishLikeExportStage(source, desired, inputs) {
   const output = createComposeOutput(desired, inputs);
   try {
@@ -90,7 +99,7 @@ async function runCase(label, videoDir, { precreate }) {
     const video = path.join(videoDir, `${id}.mp4`);
     fs.writeFileSync(video, 'video bytes', { flag: 'wx' });
     made.push(video);
-    // wrapFileObject().directory，and exportSubtitles() inside desired
+    // wrapFileObject().directory,and exportSubtitles() inside desired
     const directory = path.dirname(video);
     const desired = path.join(directory, `${id}.srt`);
     const source = path.join(scratch, `${id}.srt`);
@@ -129,7 +138,7 @@ async function runCase(label, videoDir, { precreate }) {
       problems.join('; ') || `published ${published}`,
     );
   } finally {
-    // Clear the temporary directory first（Failed runs may leave），Delete the files and subdirectories created by this use case
+    // Clear the temporary directory first(Failed runs may leave),Delete the files and subdirectories created by this use case
     if (fs.existsSync(videoDir))
       for (const entry of fs.readdirSync(videoDir, { withFileTypes: true }))
         if (entry.isDirectory() && entry.name.startsWith('.video-dubbing-compose-'))
@@ -142,7 +151,7 @@ async function runCase(label, videoDir, { precreate }) {
   }
 }
 
-/** Download catalog（videoDownload/scheduler.ts）using the same primitive：The root itself，and multi-level directories that do not yet exist under the volume root.。 */
+/** Download catalog (videoDownload/scheduler.ts) using the same primitive: the root itself and multi-level directories that do not yet exist under the volume root. */
 function checkEnsureDirectory(root, volume) {
   const top = path.join(root, `${RUN_ID}-ensure`);
   const nested = path.join(top, 'a', 'b');

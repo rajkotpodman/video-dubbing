@@ -1,17 +1,23 @@
 #!/usr/bin/env node
 /**
- * Built-in whisper.cpp addon Chinese path probe：Recurrence only，not asserting root cause。
+ * Built-in whisper.cpp addon Chinese-path probe: reproduction only; it does not
+ * assert a root cause.
  *
- * In the path containing Chinese directory name，let respectively addon Read audio、Load model、Load built-in VAD model，Use at the same time ASCII
- * Compare paths。The point is：
- *  - Audio：addon use miniaudio of ma_decoder_init_file（Windows Go up CreateFileA）read fname_inp，
- *    Just print when it cannot be read `error: failed to read audio file`，Promise still resolve，The result is 0 segments；
- *  - model with VAD model：builder Branch at _MSC_VER lower handle UTF-8 Convert path to wide character，Expected to open。
- *    This item is used to verify this expectation，The results are for reference only。
+ * In paths containing a Chinese directory name, test the addon reading audio,
+ * loading the model, and loading the built-in VAD model, and compare each result
+ * with an ASCII path. Key points:
+ *  - Audio: the addon uses miniaudio's ma_decoder_init_file (CreateFileA on
+ *    Windows) to read fname_inp. If it cannot read the file, it prints
+ *    `error: failed to read audio file`, the Promise still resolves, and the
+ *    result contains zero segments.
+ *  - Model and VAD model: the builder branch under _MSC_VER converts UTF-8 paths
+ *    to wide characters, which is expected to allow the files to open.
+ *    This case verifies that expectation; the results are informational.
  *
- * environment variables：WHISPER_MODEL（Required，ggml model file，Suggestions ggml-tiny.bin），
- * WHISPER_ADDON（Optional，Default extraResources/addons/addon.node）。
- * exit code：Only control items failed，That is to say, the probe itself is not trustworthy. 0。
+ * Environment variables:
+ * WHISPER_MODEL (required; an ggml model file, ggml-tiny.bin recommended)
+ * WHISPER_ADDON (optional; defaults to extraResources/addons/addon.node)
+ * Exit code: return 0 only if a control item fails; otherwise the probe is not reliable.
  */
 import fs from 'node:fs';
 import path from 'node:path';

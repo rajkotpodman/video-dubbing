@@ -13,7 +13,7 @@ const liveStore = new Store<StoreType>({
     userConfig: defaultUserConfig,
     translationProviders: [],
     settings: {
-      language: 'zh',
+      language: 'en',
       useLocalWhisper: false,
       whisperCommand: defaultWhisperCommand,
       builtinWhisperCommand: defaultWhisperCommand,

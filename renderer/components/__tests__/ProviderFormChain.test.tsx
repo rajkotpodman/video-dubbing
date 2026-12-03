@@ -37,45 +37,35 @@ function renderChain(chain: string) {
   return { onChange, container };
 }
 
-test('the chain editor offers Youdao and appends it when added', () => {
-  const { onChange } = renderChain('bingFree,googleFree,deeplx');
+test('the chain editor offers only supported free sources', () => {
+  const { onChange } = renderChain('googleFree,deeplx');
 
   fireEvent.click(
-    screen.getByRole('button', { name: 'Youdao Translate (Free)' }),
+    screen.getByRole('button', { name: 'Bing Translate (Free)' }),
   );
 
   expect(onChange).toHaveBeenCalledWith(
     'fallbackChain',
-    'bingFree,googleFree,deeplx,youdaoFree',
+    'googleFree,deeplx,bingFree',
   );
 });
 
-test('Youdao in the chain can be moved down and removed', () => {
+test('retired sources are omitted from the editor while supported sources remain editable', () => {
   const { onChange } = renderChain('youdaoFree,bingFree');
 
   expect(
     screen.queryByRole('button', { name: 'Youdao Translate (Free)' }),
   ).not.toBeInTheDocument();
-  // the first row cannot move up, the others can
-  const [firstUp] = screen.getAllByRole('button', { name: 'Move up' });
-  expect(firstUp).toBeDisabled();
-
-  fireEvent.click(screen.getAllByRole('button', { name: 'Move down' })[0]);
-  expect(onChange).toHaveBeenLastCalledWith(
-    'fallbackChain',
-    'bingFree,youdaoFree',
-  );
 
   fireEvent.click(screen.getAllByRole('button', { name: 'Remove' })[0]);
-  expect(onChange).toHaveBeenLastCalledWith('fallbackChain', 'bingFree');
+  expect(onChange).toHaveBeenCalledWith('fallbackChain', '');
 });
 
-test('the default chain lists Youdao first and leaves nothing to add', () => {
+test('the default chain lists supported sources and leaves nothing to add', () => {
   const { container } = renderChain(String(chainField.defaultValue));
 
   const text = container.textContent ?? '';
   const positions = [
-    'Youdao Translate (Free)',
     'Bing Translate (Free)',
     'Google Translate (Free)',
     'DeepLX',

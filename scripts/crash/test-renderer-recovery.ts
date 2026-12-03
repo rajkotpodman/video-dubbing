@@ -16,7 +16,6 @@ function harness() {
   let answer: (result: { response: number }) => void;
   setupRendererRecovery(window as any, {
     isQuitting: () => state.quitting,
-    language: () => 'zh',
     showMessageBox: async (_parent, options) => {
       state.prompts.push(options);
       return new Promise<{ response: number }>((resolve) => {
@@ -38,7 +37,9 @@ async function main() {
     h.contents.emit('render-process-gone', {}, { reason: 'crashed' });
     assert.equal(h.state.prompts.length, 1);
     assert.equal(h.contents.reloads, 0);
-    assert.match(h.state.prompts[0].buttons[0], /reload/);
+    assert.equal(h.state.prompts[0].title, 'The app window needs to recover');
+    assert.deepEqual(h.state.prompts[0].buttons, ['Reload window', 'Later']);
+    assert.match(h.state.prompts[0].buttons[0], /Reload/);
     h.answer(0);
     await settle();
     assert.equal(h.contents.reloads, 1);

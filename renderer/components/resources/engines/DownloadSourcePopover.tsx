@@ -12,20 +12,20 @@ import DownloadSourceSelector, {
   DownloadSourceOption,
 } from '@/components/resources/engines/DownloadSourceSelector';
 
-/** Download source configuration：in「Click to download」Select within the bubble，No permanent placeholder。 */
+/** Download source configuration: in "Click to download" Select within the bubble, No permanent placeholder. */
 export interface DownloadSourceConfig {
   value: string;
   options: DownloadSourceOption[];
   onChange: (value: string) => void;
-  /** selector title，Such as「Download source」。 */
+  /** selector title, Such as "Download source". */
   label: string;
-  /** Confirm button copy，Such as「Start downloading」。 */
+  /** Confirm button copy, Such as "Start downloading". */
   confirmLabel: string;
   hint?: string;
   /**
-   * Optional：press「Currently selected source」Return copyable download link。
-   * When provided, the bubble will be in「Start downloading」Show copy button on left，The copied content automatically switches when the source is selected.。
-   * Return null/undefined Indicates that the source has no copy link（Give a failure message when the copy button is pressed）。
+   * Optional: press "Currently selected source" Return copyable download link.
+   * When provided, the bubble will be in "Start downloading" Show copy button on left, The copied content automatically switches when the source is selected..
+   * Return null/undefined Indicates that the source has no copy link (Give a failure message when the copy button is pressed).
    */
   getCopyUrl?: (
     source: string,
@@ -33,9 +33,9 @@ export interface DownloadSourceConfig {
 }
 
 /**
- * Download source at「When clicking download」Only choose：Context carries source configuration，The leaf component downloaded by the real
- * （DownModel / FunasrModelSection）Consume and pop in place Popover。Provider outside
- * （settings page / Boot page, etc.）get null，Behavior remains the same（Direct download）。
+ * Download source at "When clicking download" Only choose: Context carries source configuration, The leaf component downloaded by the real
+ * (DownModel / FunasrModelSection) Consume and pop in place Popover. Provider outside
+ * (settings page / Boot page, etc.) get null, Behavior remains the same (Direct download).
  */
 const DownloadSourceContext = createContext<DownloadSourceConfig | null>(null);
 
@@ -50,21 +50,21 @@ interface DownloadSourcePopoverProps {
   onOpenChange: (open: boolean) => void;
   config: DownloadSourceConfig;
   onConfirm: () => void;
-  /** Trigger element as anchor（download button），Need to be forwarded ref。 */
+  /** Trigger element as anchor (download button), Need to be forwarded ref. */
   children: React.ReactNode;
   align?: 'start' | 'center' | 'end';
   /**
-   * Optional：press「Currently selected source」Return copyable link。Priority higher than config.getCopyUrl，
-   * supply「share config Corresponds to multiple models」scene（ModelLibrarySection / Funasr All walks of life）
-   * Provided locally by Ye Ye according to our own model。
+   * Optional: press "Currently selected source" Return copyable link. Priority higher than config.getCopyUrl,
+   * supply "share config Corresponds to multiple models" scene (ModelLibrarySection / Funasr All walks of life)
+   * Provided locally by Ye Ye according to our own model.
    */
   getCopyUrl?: DownloadSourceConfig['getCopyUrl'];
 }
 
 /**
- * 「Download source」Bubbles：Use the incoming trigger element as the anchor，Contains segmented source selections + Copy link + 「Start downloading」。
- * Click Confirm to close and initiate the download；Copy the current selected source parsing link and write it into the clipboard（Don't close the bubble）。
- * Zero resident footprint，conform to「Click download and select」。
+ * "Download source" Bubbles: Use the incoming trigger element as the anchor, Contains segmented source selections + Copy link + "Start downloading".
+ * Click Confirm to close and initiate the download; Copy the current selected source parsing link and write it into the clipboard (Don't close the bubble).
+ * Zero resident footprint, conform to "Click download and select".
  */
 const DownloadSourcePopover: React.FC<DownloadSourcePopoverProps> = ({
   open,

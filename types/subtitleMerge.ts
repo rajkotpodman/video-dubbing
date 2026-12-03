@@ -249,6 +249,8 @@ export interface ComposeConfig {
   outputPath: string;
   subtitle: ComposeSubtitleSpec;
   audio: ComposeAudioSpec;
+  /** Horizontally mirror/flip the video before burning subtitles (default false). */
+  mirrorVideo?: boolean;
 }
 
 /** Dual-audio-track workflows enforce the MKV container constraint; MP4 soft subtitles use mov_text. */

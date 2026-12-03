@@ -13,8 +13,7 @@ import type { ProviderField } from './provider';
 export type AsrProviderField = ProviderField;
 
 /**
- * Audio upload constraints declared by a provider type (limits vary widely across vendors: OpenAI 25MB, Volcengine base64 inflation,
- * Qwen 10MB/5min...). The cloud engine reads the declared values; undeclared fields fall back to global defaults (see resolveAudioLimits).
+ * Audio upload constraints declared by a provider type. The cloud engine reads the declared values; undeclared fields fall back to global defaults (see resolveAudioLimits).
  */
 export type AsrAudioLimits = {
   /** Maximum upload size in bytes per request (measured by local file size before compression/encoding). */
@@ -26,7 +25,7 @@ export type AsrAudioLimits = {
 export type AsrProviderType = {
   id: string;
   name: string;
-  /** Short brand name for narrow spaces such as the sidebar (e.g., "Tencent Cloud"); falls back to name if omitted. */
+  /** Short brand name for narrow spaces such as the sidebar; falls back to name if omitted. */
   shortName?: string;
   fields: AsrProviderField[];
   isBuiltin?: boolean;
@@ -62,76 +61,17 @@ export type AsrProvider = {
 export const ASR_OPENAI_COMPATIBLE = 'openaiCompatible';
 export const ASR_ELEVENLABS = 'elevenlabs';
 export const ASR_DEEPGRAM = 'deepgram';
-export const ASR_VOLCENGINE = 'volcengine';
-export const ASR_TENCENT = 'tencent';
-export const ASR_ALIYUN = 'aliyun';
-export const ASR_XFYUN = 'xfyun';
 export const ASR_GLADIA = 'gladia';
-export const ASR_XIAOMI_MIMO = 'xiaomiMimo';
 
 export const DEFAULT_ELEVENLABS_ASR_MODEL = 'scribe_v3';
 
 /**
- * Volcengine Doubao Flash: official audio limit is 2h/100MB, but base64 in JSON body inflates by 4/3 and stays resident in memory,
- * so conservatively cap at 16MB (≈21.3MB after base64). Chunks are uploaded directly as uncompressed WAV (16kHz mono ≈1.92MB/min);
- * 480s ≈15.4MB fits safely within 16MB (the global default 600s ≈18.4MB would exceed it).
- */
-const VOLC_MAX_UPLOAD_BYTES = 16 * 1024 * 1024;
-const VOLC_MAX_CHUNK_SECONDS = 480;
-
-/**
- * Tencent Flash: official dual limits are "request body ≤100MB and duration ≤2 hours", whereas engine chunking checks only bytes
- * (prepareCloudAudio has no duration check). Compressed output is 32kbps mp3 (≈0.24MB/min); declaring 100MB would allow ≈7h of audio
- * and hit the duration limit rejection. Setting 24MB ≈100min mp3 < 2h (about 17% headroom) indirectly clamps duration via byte limit.
- * Raw WAV (1.92MB/min) ≤24MB is ≈12.5min, well below the limit. Chunk duration is left undeclared, falling back to global 600s
- * (WAV ≈18.4MB, satisfying both). Re-evaluate this value if compression bitrate changes.
- */
-const TENCENT_MAX_UPLOAD_BYTES = 24 * 1024 * 1024;
-
-/**
- * Alibaba Cloud NLS Recording File Recognition Flash: official dual limits are the same as Tencent ("≤100MB and ≤2 hours"),
- * and engine chunking checks only bytes — use 24MB with the same rationale and value as TENCENT_MAX_UPLOAD_BYTES
- * (32kbps mp3 ≈0.24MB/min, 24MB ≈100min < 2h leaving 17% headroom; 600s WAV chunk ≈18.4MB passes).
- * Re-evaluate alongside the Tencent constant if compression bitrate changes.
- */
-const ALIYUN_MAX_UPLOAD_BYTES = 24 * 1024 * 1024;
-
-/**
- * Tencent Flash "model tiers": recognition language is not selected here — engine_type is mapped
- * at transcription time from "tier + task source language" (see tencentUtils.resolveTencentEngineType).
- * - standard: single-language engines (16k_zh / 16k_en / 16k_ja ...), free concurrency 20;
- * - large: 16k_zh_en (Chinese/English/Cantonese + dialects) / 16k_multi_lang (15 languages),
- *   higher accuracy, higher unit price, free concurrency only 5.
- * Legacy stored configs with raw engine_type (16k_*) are still passed through verbatim, unaffected by tiering.
- */
-const TENCENT_MODEL_TIERS = ['standard', 'large'];
-
-/**
- * iFlytek "Large-Model Audio File Transcription": official dual limits "500MB and ≤5 hours", while engine chunking checks only bytes.
- * Compressed output at 32kbps mp3 ≈0.24MB/min; declaring 500MB would allow ≈34h and definitely hit the 5h duration limit.
- * Using 48MB ≈ 3.3h mp3 indirectly clamps duration — for subtitle workflows, almost all videos transcribe as a single whole-file order
- * without chunking (iFlytek also recommends transcribing audio over 5 minutes, as fine chunking performs poorly). Chunk duration
- * is undeclared and falls back to global 600s (WAV chunk ≈18.4MB passes). Re-evaluate with Tencent/Aliyun constants if bitrate changes.
- */
-const XFYUN_MAX_UPLOAD_BYTES = 48 * 1024 * 1024;
-
-/**
- * iFlytek "language tiers" (stored in models, semantically aligned with Tencent tier mode; recognition language is auto-detected
- * without manual switching, and task source language only acts as a pre-upload guard, see xfyunUtils.resolveXfyunLanguageSupport):
- * - autodialect (default): Chinese/English + 202 dialects auto-switched recognition, available out of the box once enabled;
- * - autominor: 37 languages auto-switched recognition, requires contacting iFlytek support for separate activation.
- */
-const XFYUN_LANGUAGE_TIERS = ['autodialect', 'autominor'];
-
-/**
  * Gladia: official dual limits "1GB and ≤135 minutes" (standard tier), while engine chunking checks only bytes.
- * Compressed output at 32kbps mp3 ≈0.24MB/min; declaring 1GB would allow ≈70h and definitely hit the 135min duration limit.
- * Using 28MB ≈ 2h mp3 indirectly clamps duration (~11% headroom). Chunk duration is undeclared and falls back to global 600s
- * (WAV chunk ≈18.4MB passes). Re-evaluate with Tencent/Aliyun/iFlytek constants if compression bitrate changes.
+ * Compressed output at 32kbps mp3 is about 0.24MB/min; declaring 1GB would allow far more than 135 minutes.
+ * Using 28MB keeps requests below the duration limit. Chunk duration is undeclared and falls back to global 600s
+ * (WAV chunk ≈18.4MB passes). Re-evaluate if compression bitrate changes.
  */
 const GLADIA_MAX_UPLOAD_BYTES = 28 * 1024 * 1024;
-/** Base64 string limit is 10MB; leave headroom for 4/3 expansion, JSON overhead, and boundary margin. */
-const XIAOMI_MIMO_MAX_UPLOAD_BYTES = 7 * 1024 * 1024;
 
 /**
  * Gladia "model tiers" (recognition language is auto-detected without switching; task source language only acts as a pre-upload guard):
@@ -147,7 +87,7 @@ export const ASR_PROVIDER_TYPES: AsrProviderType[] = [
     name: 'OpenAI Compatible',
     isBuiltin: true,
     icon: '🎙️',
-    // Protocol-based: supports OpenAI / Groq / SiliconFlow and other compatible endpoints; allows multiple instances.
+    // Protocol-based: supports OpenAI / Groq and other compatible endpoints; allows multiple instances.
     multiInstance: true,
     fields: [
       {
@@ -190,7 +130,7 @@ export const ASR_PROVIDER_TYPES: AsrProviderType[] = [
         label: 'asrConcurrency',
         type: 'number',
         required: false,
-        defaultValue: 4,
+        defaultValue: 2,
         step: 1,
         tips: 'asrConcurrencyTips',
       },
@@ -199,7 +139,7 @@ export const ASR_PROVIDER_TYPES: AsrProviderType[] = [
         label: 'requestInterval',
         type: 'number',
         required: false,
-        defaultValue: 0,
+        defaultValue: 1,
         step: 0.1,
         tips: 'asrRequestIntervalTips',
       },
@@ -254,7 +194,7 @@ export const ASR_PROVIDER_TYPES: AsrProviderType[] = [
         label: 'asrConcurrency',
         type: 'number',
         required: false,
-        defaultValue: 4,
+        defaultValue: 2,
         step: 1,
         tips: 'asrConcurrencyTips',
       },
@@ -263,7 +203,7 @@ export const ASR_PROVIDER_TYPES: AsrProviderType[] = [
         label: 'requestInterval',
         type: 'number',
         required: false,
-        defaultValue: 0,
+        defaultValue: 1,
         step: 0.1,
         tips: 'asrRequestIntervalTips',
       },
@@ -284,13 +224,13 @@ export const ASR_PROVIDER_TYPES: AsrProviderType[] = [
         placeholder: 'phDeepgramApiKey',
       },
       {
-        // Enumerated model list (checkbox selection, no free text); nova-3 supports fewer languages, default to nova-2 for broader multilingual coverage.
+        // Enumerated model list (checkbox selection, no free text).
         key: 'models',
         label: 'asrModels',
         type: 'select',
-        options: ['nova-2', 'nova-3'],
+        options: ['nova-3', 'nova-2'],
         required: true,
-        defaultValue: 'nova-2',
+        defaultValue: 'nova-3',
         tips: 'asrModelsDeepgramTips',
       },
       {
@@ -316,7 +256,7 @@ export const ASR_PROVIDER_TYPES: AsrProviderType[] = [
         label: 'asrConcurrency',
         type: 'number',
         required: false,
-        defaultValue: 4,
+        defaultValue: 2,
         step: 1,
         tips: 'asrConcurrencyTips',
       },
@@ -325,313 +265,7 @@ export const ASR_PROVIDER_TYPES: AsrProviderType[] = [
         label: 'requestInterval',
         type: 'number',
         required: false,
-        defaultValue: 0,
-        step: 0.1,
-        tips: 'asrRequestIntervalTips',
-      },
-    ],
-  },
-  {
-    id: ASR_VOLCENGINE,
-    name: 'Volcengine Doubao ASR',
-    shortName: 'Doubao ASR',
-    isBuiltin: true,
-    icon: '🌋',
-    iconImg: '/images/providers/volcengine-color.svg',
-    // Brand-based strict singleton: fixed official endpoint; direct base64 upload -> declare conservative upload limit and chunk duration (see constant comments).
-    audioLimits: {
-      maxUploadBytes: VOLC_MAX_UPLOAD_BYTES,
-      maxChunkSeconds: VOLC_MAX_CHUNK_SECONDS,
-    },
-    fields: [
-      {
-        // API Key issued by the new Speech Console "API Key Management" (single X-Api-Key auth; legacy two-piece credentials unsupported).
-        key: 'apiKey',
-        label: 'API Key',
-        type: 'password',
-        required: true,
-        tips: 'asrVolcApiKeyTips',
-        placeholder: 'phVolcApiKey',
-      },
-      {
-        // Single fixed model: read-only display in UI, not editable.
-        key: 'models',
-        label: 'asrModels',
-        type: 'select',
-        options: ['bigmodel'],
-        required: true,
-        defaultValue: 'bigmodel',
-        tips: 'asrModelsVolcTips',
-      },
-      {
-        key: 'apiUrl',
-        label: 'Base url',
-        type: 'url',
-        required: false,
-        defaultValue: 'https://openspeech.bytedance.com',
-        tips: 'asrApiUrlVolcTips',
-        placeholder: 'https://openspeech.bytedance.com',
-      },
-      {
-        key: 'requestTimeoutSec',
-        label: 'asrRequestTimeout',
-        type: 'number',
-        required: false,
-        defaultValue: 120,
-        step: 10,
-        tips: 'asrRequestTimeoutTips',
-      },
-      {
-        key: 'concurrency',
-        label: 'asrConcurrency',
-        type: 'number',
-        required: false,
-        defaultValue: 4,
-        step: 1,
-        tips: 'asrConcurrencyTips',
-      },
-      {
-        key: 'requestInterval',
-        label: 'requestInterval',
-        type: 'number',
-        required: false,
-        defaultValue: 0,
-        step: 0.1,
-        tips: 'asrRequestIntervalTips',
-      },
-    ],
-  },
-  {
-    id: ASR_TENCENT,
-    name: 'Tencent Cloud Flash ASR',
-    shortName: 'Tencent Cloud',
-    isBuiltin: true,
-    icon: '🐧',
-    iconImg: '/images/providers/tencentcloud-color.svg',
-    // Brand-based strict singleton. Fixed endpoint asr.cloud.tencent.com (signature plaintext binds Host, customization disabled).
-    // Dual limits 100MB/2h are indirectly clamped via the 24MB byte limit (see constant comments).
-    audioLimits: {
-      maxUploadBytes: TENCENT_MAX_UPLOAD_BYTES,
-    },
-    fields: [
-      {
-        // One of the three-piece credentials in Speech Recognition Console "API Key Management" (appid is included in request path and signature).
-        key: 'appid',
-        label: 'AppID',
-        type: 'text',
-        required: true,
-        tips: 'asrTencentAppidTips',
-        placeholder: 'phTencentAppid',
-      },
-      {
-        key: 'secretId',
-        label: 'SecretID',
-        type: 'password',
-        required: true,
-        tips: 'asrTencentSecretIdTips',
-        placeholder: 'phTencentSecretId',
-      },
-      {
-        key: 'secretKey',
-        label: 'SecretKey',
-        type: 'password',
-        required: true,
-        tips: 'asrTencentSecretKeyTips',
-        placeholder: 'phTencentSecretKey',
-      },
-      {
-        // Tier selection (recognition language maps engine_type automatically from task source language; no language selection needed here).
-        key: 'models',
-        label: 'asrModels',
-        type: 'select',
-        options: TENCENT_MODEL_TIERS,
-        required: true,
-        defaultValue: 'standard',
-        tips: 'asrModelsTencentTips',
-      },
-      {
-        key: 'requestTimeoutSec',
-        label: 'asrRequestTimeout',
-        type: 'number',
-        required: false,
-        defaultValue: 120,
-        step: 10,
-        tips: 'asrRequestTimeoutTips',
-      },
-      {
-        key: 'concurrency',
-        label: 'asrConcurrency',
-        type: 'number',
-        required: false,
-        defaultValue: 4,
-        step: 1,
-        tips: 'asrConcurrencyTips',
-      },
-      {
-        key: 'requestInterval',
-        label: 'requestInterval',
-        type: 'number',
-        required: false,
-        defaultValue: 0,
-        step: 0.1,
-        tips: 'asrRequestIntervalTips',
-      },
-    ],
-  },
-  {
-    id: ASR_ALIYUN,
-    name: 'Alibaba Cloud NLS Flash ASR',
-    shortName: 'Alibaba Cloud',
-    isBuiltin: true,
-    icon: '☁️',
-    iconImg: '/images/providers/alibabacloud.svg',
-    // Brand-based strict singleton (same as Doubao/Tencent). Recognition language is bound to the NLS console project (appkey) rather than request params;
-    // change language in console project settings (Mandarin model natively handles Chinese-English mixed speech for mainstream scenarios).
-    // Endpoints are fixed (recognition nls-gateway / token nls-meta, module constants), customization disabled.
-    audioLimits: {
-      maxUploadBytes: ALIYUN_MAX_UPLOAD_BYTES,
-    },
-    fields: [
-      {
-        // AccessKey pair issued by RAM Access Control (used for CreateToken temporary token, two-step auth).
-        key: 'accessKeyId',
-        label: 'AccessKey ID',
-        type: 'password',
-        required: true,
-        tips: 'asrAliyunAccessKeyIdTips',
-        placeholder: 'phAliyunAccessKeyId',
-      },
-      {
-        key: 'accessKeySecret',
-        label: 'AccessKey Secret',
-        type: 'password',
-        required: true,
-        tips: 'asrAliyunAccessKeySecretTips',
-        placeholder: 'phAliyunAccessKeySecret',
-      },
-      {
-        // Obtained after creating a project under NLS Console "All Projects"; recognition language is set in project feature settings.
-        key: 'appkey',
-        label: 'Appkey',
-        type: 'text',
-        required: true,
-        tips: 'asrAliyunAppkeyTips',
-        placeholder: 'phAliyunAppkey',
-      },
-      {
-        // Single fixed model (API has no model param; model semantics are absorbed by appkey project config): read-only display in UI.
-        key: 'models',
-        label: 'asrModels',
-        type: 'select',
-        options: ['flash'],
-        required: true,
-        defaultValue: 'flash',
-        tips: 'asrModelsAliyunTips',
-      },
-      {
-        key: 'requestTimeoutSec',
-        label: 'asrRequestTimeout',
-        type: 'number',
-        required: false,
-        defaultValue: 120,
-        step: 10,
-        tips: 'asrRequestTimeoutTips',
-      },
-      {
-        key: 'concurrency',
-        label: 'asrConcurrency',
-        type: 'number',
-        required: false,
-        defaultValue: 4,
-        step: 1,
-        tips: 'asrConcurrencyTips',
-      },
-      {
-        key: 'requestInterval',
-        label: 'requestInterval',
-        type: 'number',
-        required: false,
-        defaultValue: 0,
-        step: 0.1,
-        tips: 'asrRequestIntervalTips',
-      },
-    ],
-  },
-  {
-    id: ASR_XFYUN,
-    name: 'iFlytek Large-Model File ASR',
-    shortName: 'iFlytek ASR',
-    isBuiltin: true,
-    icon: '🎤',
-    iconImg: '/images/providers/spark-color.svg',
-    // Brand-based strict singleton. Fixed endpoint office-api-ist-dx.iflyaisol.com (module constant), customization disabled.
-    // Async order-based (upload -> poll); 500MB/5h indirectly clamped via 48MB byte limit (see constant comments).
-    audioLimits: {
-      maxUploadBytes: XFYUN_MAX_UPLOAD_BYTES,
-    },
-    fields: [
-      {
-        // Three-piece credentials from iFlytek Open Platform Console "Service Interface Auth Info": APPID / APIKey / APISecret
-        // (APIKey/APISecret map to the transcription API's accessKeyId/accessKeySecret, verified by testing).
-        key: 'appid',
-        label: 'APPID',
-        type: 'text',
-        required: true,
-        tips: 'asrXfyunAppidTips',
-        placeholder: 'phXfyunAppid',
-      },
-      {
-        key: 'apiKey',
-        label: 'APIKey',
-        type: 'password',
-        required: true,
-        tips: 'asrXfyunApiKeyTips',
-        placeholder: 'phXfyunApiKey',
-      },
-      {
-        key: 'apiSecret',
-        label: 'APISecret',
-        type: 'password',
-        required: true,
-        tips: 'asrXfyunApiSecretTips',
-        placeholder: 'phXfyunApiSecret',
-      },
-      {
-        // Language tier selection (recognition language is auto-detected; task source language only acts as pre-upload guard, not sent upstream).
-        key: 'models',
-        label: 'asrModels',
-        type: 'select',
-        options: XFYUN_LANGUAGE_TIERS,
-        required: true,
-        defaultValue: 'autodialect',
-        tips: 'asrModelsXfyunTips',
-      },
-      {
-        // Async order-based: per-request HTTP timeout (uploading large files takes longer than sync providers), relaxed to 300s by default;
-        // polling cadence and total wait timeout are driven by internal service policy, unaffected by this value.
-        key: 'requestTimeoutSec',
-        label: 'asrRequestTimeout',
-        type: 'number',
-        required: false,
-        defaultValue: 300,
-        step: 10,
-        tips: 'asrRequestTimeoutTips',
-      },
-      {
-        key: 'concurrency',
-        label: 'asrConcurrency',
-        type: 'number',
-        required: false,
-        defaultValue: 4,
-        step: 1,
-        tips: 'asrConcurrencyTips',
-      },
-      {
-        key: 'requestInterval',
-        label: 'requestInterval',
-        type: 'number',
-        required: false,
-        defaultValue: 0,
+        defaultValue: 1,
         step: 0.1,
         tips: 'asrRequestIntervalTips',
       },
@@ -692,74 +326,6 @@ export const ASR_PROVIDER_TYPES: AsrProviderType[] = [
         label: 'asrConcurrency',
         type: 'number',
         required: false,
-        defaultValue: 4,
-        step: 1,
-        tips: 'asrConcurrencyTips',
-      },
-      {
-        key: 'requestInterval',
-        label: 'requestInterval',
-        type: 'number',
-        required: false,
-        defaultValue: 0,
-        step: 0.1,
-        tips: 'asrRequestIntervalTips',
-      },
-    ],
-  },
-  {
-    id: ASR_XIAOMI_MIMO,
-    name: 'Xiaomi MiMo ASR',
-    shortName: 'MiMo ASR',
-    isBuiltin: true,
-    icon: '🎙️',
-    iconImg: '/images/providers/xiaomi-mimo.svg',
-    timestampMode: 'none',
-    audioLimits: {
-      maxUploadBytes: XIAOMI_MIMO_MAX_UPLOAD_BYTES,
-      maxChunkSeconds: 20,
-    },
-    fields: [
-      {
-        key: 'apiKey',
-        label: 'API Key',
-        type: 'password',
-        required: true,
-        tips: 'asrXiaomiMimoApiKeyTips',
-        placeholder: 'phXiaomiMimoApiKey',
-      },
-      {
-        key: 'models',
-        label: 'asrModels',
-        type: 'select',
-        options: ['mimo-v2.5-asr'],
-        required: true,
-        defaultValue: 'mimo-v2.5-asr',
-        tips: 'asrModelsXiaomiMimoTips',
-      },
-      {
-        key: 'apiUrl',
-        label: 'Base url',
-        type: 'url',
-        required: true,
-        defaultValue: 'https://api.xiaomimimo.com/v1',
-        tips: 'asrApiUrlXiaomiMimoTips',
-        placeholder: 'https://api.xiaomimimo.com/v1',
-      },
-      {
-        key: 'requestTimeoutSec',
-        label: 'asrRequestTimeout',
-        type: 'number',
-        required: false,
-        defaultValue: 120,
-        step: 10,
-        tips: 'asrRequestTimeoutTips',
-      },
-      {
-        key: 'concurrency',
-        label: 'asrConcurrency',
-        type: 'number',
-        required: false,
         defaultValue: 2,
         step: 1,
         tips: 'asrConcurrencyTips',
@@ -769,7 +335,7 @@ export const ASR_PROVIDER_TYPES: AsrProviderType[] = [
         label: 'requestInterval',
         type: 'number',
         required: false,
-        defaultValue: 0.7,
+        defaultValue: 1,
         step: 0.1,
         tips: 'asrRequestIntervalTips',
       },
@@ -821,7 +387,7 @@ export interface AsrProviderPreset {
 /**
  * Named presets per provider type (key = `AsrProviderType.id`).
  * Only needed for protocol-based types (same protocol connecting multiple vendors); brand-based types have fixed endpoints and no presets.
- * Base URL / model names follow each vendor's official OpenAI-compatible transcription endpoint (Groq / SiliconFlow verified).
+ * Base URL / model names follow each vendor's official OpenAI-compatible transcription endpoint.
  */
 export const ASR_PROVIDER_PRESETS: Record<string, AsrProviderPreset[]> = {
   [ASR_OPENAI_COMPATIBLE]: [
@@ -841,15 +407,6 @@ export const ASR_PROVIDER_PRESETS: Record<string, AsrProviderPreset[]> = {
       values: {
         apiUrl: 'https://api.groq.com/openai/v1',
         models: 'whisper-large-v3-turbo, whisper-large-v3',
-      },
-    },
-    {
-      id: 'siliconflow',
-      name: 'SiliconFlow',
-      icon: '🧊',
-      values: {
-        apiUrl: 'https://api.siliconflow.cn/v1',
-        models: 'FunAudioLLM/SenseVoiceSmall',
       },
     },
   ],
@@ -928,8 +485,8 @@ export function nextInstanceName(
 // ── Left sidebar "Cloud Dictation" group navigation ─────────────────────────
 //
 // Each entry = one directly fillable form (zero instance-management concepts):
-// - Brand-based types (ElevenLabs / Tencent Cloud ...) -> one entry;
-// - Protocol-based types (OpenAI-compatible) -> **one fixed slot entry per preset** (OpenAI / Groq / SiliconFlow,
+// - Brand-based types (ElevenLabs / Deepgram / Gladia) -> one entry;
+// - Protocol-based types (OpenAI-compatible) -> **one fixed slot entry per preset** (OpenAI / Groq,
 //   selecting opens the form directly, same as brand-based), plus per-instance entries created by user "Add Custom";
 // - Orphan instances of retired types -> one fallback entry per type (viewable and deletable).
 

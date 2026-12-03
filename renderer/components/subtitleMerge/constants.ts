@@ -51,6 +51,28 @@ export const getDefaultStyle = (): SubtitleStyle => ({
  */
 export const STYLE_PRESETS: StylePreset[] = [
   {
+    id: 'compact_bottom_single',
+    name: 'Compact Bottom Single-Line',
+    nameKey: 'presetCompactBottom',
+    style: {
+      ...DEFAULT_STYLE,
+      fontName: 'Arial',
+      fontSize: 12,
+      primaryColor: '#FFFFFF',
+      outlineColor: '#000000',
+      backColor: '#000000',
+      backOpacity: 50,
+      bold: false,
+      borderStyle: 1,
+      outline: 1,
+      shadow: 0.5,
+      alignment: 2,
+      marginL: 16,
+      marginR: 16,
+      marginV: 8,
+    },
+  },
+  {
     id: 'bilibili_knowledge',
     name: 'Bilibili Knowledge',
     nameKey: 'presetBilibili',

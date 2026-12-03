@@ -18,7 +18,7 @@
     "dev:cuda-sim": "DEV_SIMULATE_CUDA=true DEV_SIMULATE_PLATFORM=win32 nextron",
     "dev:cuda-sim:toolkit": "DEV_SIMULATE_CUDA=true DEV_SIMULATE_PLATFORM=win32 DEV_SIMULATE_HAS_TOOLKIT=true nextron",
     "dev:cuda-sim:cuda13": "DEV_SIMULATE_CUDA=true DEV_SIMULATE_PLATFORM=win32 DEV_SIMULATE_GPU_CUDA_VERSION=13.0 nextron",
-    "build": "nextron build --no-pack && node scripts/build-automation.mjs",
+    "build": "nextron build --no-pack && node scripts/build-automation.mjs && node scripts/escape-cjk-build-output.mjs",
     "build:local": "npm run build && electron-builder",
     "postinstall": "electron-builder install-app-deps && node scripts/ensure-native.mjs",
     "format": "prettier --write .",
@@ -285,6 +285,7 @@
   },
   "devDependencies": {
     "@ffmpeg-installer/ffmpeg": "^1.1.0",
+    "@jridgewell/sourcemap-codec": "^1.5.0",
     "@playwright/test": "^1.63.0",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^6.10.0",

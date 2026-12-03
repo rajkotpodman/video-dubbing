@@ -17,8 +17,8 @@ interface SherpaModelRowProps {
 }
 
 /**
- * FunASR / Qwen Uniform row for model manifest：left icon+Name+Description+Download progress，Right action slot（trailing）。
- * Actions vary from engine to engine（Download/Delete/Cancel/Logo installed），Passed by the caller trailing Inject。
+ * FunASR / Qwen Uniform row for model manifest: left icon+Name+Description+Download progress, Right action slot (trailing).
+ * Actions vary from engine to engine (Download/Delete/Cancel/Logo installed), Passed by the caller trailing Inject.
  */
 const SherpaModelRow: React.FC<SherpaModelRowProps> = ({
   icon: Icon,

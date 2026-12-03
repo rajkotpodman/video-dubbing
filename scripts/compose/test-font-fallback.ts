@@ -87,7 +87,12 @@ async function main() {
   );
   if (hangulFont && latin) {
     const report = newFontFallbackReport();
-    const korean = fontTextRuns('지금 채팅은 하나', latin, [], report);
+    const korean = fontTextRuns(
+      '\uc9c0\uae08 \ucc44\ud305\uc740 \ud558\ub098',
+      latin,
+      [],
+      report,
+    );
     assert.ok(korean.some((run) => run.fontName !== latin));
     const summary = summarizeFontFallbackReport(report);
     assert.deepEqual(summary.missingGlyphs, []);
@@ -155,7 +160,7 @@ async function main() {
     'the current font is never recommended',
   );
   assert.deepEqual((await recommendFontsForText('\u{10FFFF}')).fonts, []);
-  const hangulText = '지금 채팅은 하나';
+  const hangulText = '\uc9c0\uae08 \ucc44\ud305\uc740 \ud558\ub098';
   const hangul = await recommendFontsForText(hangulText, [], { limit: 3 });
   for (const font of hangul.fonts) {
     const check = newFontFallbackReport();

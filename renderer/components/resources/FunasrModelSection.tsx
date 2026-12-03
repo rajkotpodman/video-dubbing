@@ -49,7 +49,7 @@ const FunasrModelSection: React.FC<{
   const [confirmDeleteId, setConfirmDeleteId] = useState<FunasrModelId | null>(
     null,
   );
-  // Download source at「When clicking download」Select within the bubble（The source configuration comes from the upper layer ModelLibrarySection of Context）。
+  // Download source at "When clicking download" Select within the bubble (The source configuration comes from the upper layer ModelLibrarySection of Context).
   const sourceConfig = useDownloadSource();
   const [pickerId, setPickerId] = useState<FunasrModelId | null>(null);
 

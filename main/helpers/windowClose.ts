@@ -3,7 +3,7 @@ import { store } from './store';
 import { getTranscriptionBusyCount } from './taskProcessor';
 import { decideCloseIntent, type CloseAction } from './windowCloseDecision';
 
-type DialogLanguage = 'zh' | 'en';
+type DialogLanguage = 'en';
 
 /** Set on Cmd+Q / menu quit / programmatic quit to distinguish window close from true app quit. */
 let isQuitting = false;
@@ -42,21 +42,6 @@ export function markQuitting(): void {
 }
 
 const LABELS: Record<DialogLanguage, Record<string, string>> = {
-  zh: {
-    bgTitle: 'App keeps running in the background',
-    bgDetailBusy:
-      'Still processing %d task(s) in the background. To quit completely, use Cmd+Q or right-click the Dock icon → Quit.',
-    bgDetailIdle:
-      'The app will keep running in the background. To quit completely, use Cmd+Q or right-click the Dock icon → Quit.',
-    bgBackground: 'Keep in Background',
-    bgQuitNow: 'Quit Now',
-    dontShowAgain: "Don't show again",
-    quitTitle: 'Tasks still running',
-    quitDetailBusy:
-      '%d task(s) are still processing. Quitting will interrupt them. Quit anyway?',
-    quitConfirm: 'Quit',
-    cancel: 'Cancel',
-  },
   en: {
     bgTitle: 'App keeps running in the background',
     bgDetailBusy:
@@ -75,11 +60,7 @@ const LABELS: Record<DialogLanguage, Record<string, string>> = {
 };
 
 function resolveLanguage(): DialogLanguage {
-  const settings = store.get('settings') as { language?: string } | undefined;
-  if (settings?.language === 'zh' || settings?.language === 'en') {
-    return settings.language;
-  }
-  return app.getLocale().toLowerCase().startsWith('zh') ? 'zh' : 'en';
+  return 'en';
 }
 
 function resolveCloseAction(): CloseAction {

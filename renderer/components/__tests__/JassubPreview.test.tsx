@@ -437,7 +437,7 @@ it('measures visible alpha bounds, ignores near-transparent pixels and handles e
 it('exposes the glyph fallback report from the main process', async () => {
   const report = {
     fallbacks: [
-      { from: 'Helvetica', to: 'Apple SD Gothic Neo', sample: '지금' },
+      { from: 'Helvetica', to: 'Apple SD Gothic Neo', sample: '\uc9c0\uae08' },
     ],
     missingGlyphs: ['\u{10FFFF}'],
   };

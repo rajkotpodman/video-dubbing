@@ -670,13 +670,9 @@ function clip(text: string, max: number): string {
  * Prefilled new-issue URL: includes only the environment summary, no log contents.
  * Logs are attached manually by the user as a zip file.
  */
-export function buildIssueUrl(
-  summary: IssueSummary,
-  language: 'zh' | 'en',
-): string {
-  const zh = language === 'zh';
+export function buildIssueUrl(summary: IssueSummary): string {
   const lines = [
-    zh ? '**\u73af\u5883**' : '**Environment**',
+    '**Environment**',
     `- Video Dubbing: ${clip(summary.appVersion, 32)}`,
     `- OS: ${clip(summary.os, 80)}`,
     `- CPU: ${clip(summary.cpuModel ?? 'unknown', 120)}`,
@@ -684,19 +680,15 @@ export function buildIssueUrl(
       ? [`- GPU: ${clip(summary.gpuNames.slice(0, 4).join(', '), 200)}`]
       : []),
     ...(summary.latestCrash
-      ? [
-          `- ${zh ? '\u6700\u8fd1\u4e00\u6b21\u5d29\u6e83' : 'Latest crash'}: ${clip(summary.latestCrash, 120)}`,
-        ]
+      ? [`- Latest crash: ${clip(summary.latestCrash, 120)}`]
       : []),
     '',
-    zh ? '**\u53d1\u751f\u4e86\u4ec0\u4e48**' : '**What happened**',
-    zh
-      ? '\uff08\u8bf7\u63cf\u8ff0\u64cd\u4f5c\u6b65\u9aa4\u548c\u73b0\u8c61\uff0c\u5e76\u628a\u5bfc\u51fa\u7684\u8bca\u65ad\u5305 zip \u62d6\u8fdb\u6765\u4e0a\u4f20\uff09'
-      : '(Describe the steps and what you saw, then drag the exported diagnostics zip here)',
+    '**What happened**',
+    '(Describe the steps and what you saw, then drag the exported diagnostics zip here)',
     '',
   ];
   const url = new URL(ISSUE_URL_BASE);
-  url.searchParams.set('title', zh ? '\u95ea\u9000\u53cd\u9988' : 'Crash report');
+  url.searchParams.set('title', 'Crash report');
   url.searchParams.set('body', lines.join('\n'));
   return url.toString();
 }

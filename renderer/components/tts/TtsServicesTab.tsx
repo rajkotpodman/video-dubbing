@@ -1,8 +1,8 @@
 /**
  * "Dubbing services" master-detail two-column layout (modeled after EngineModelTab):
  * Left column = "Overview" top item + three groups ("Local models", "Online services", "My voices"):
- * local = one entry per TTS model; online = one top-level entry per provider default/instance (OpenAI / SiliconFlow /
- * Edge TTS + Custom), data-driven from TTS_PROVIDER_TYPES / TTS_PROVIDER_PRESETS;
+ * local = one entry per TTS model; online = one top-level entry per provider default/instance (Edge TTS /
+ * OpenAI-compatible + Custom), data-driven from TTS_PROVIDER_TYPES / TTS_PROVIDER_PRESETS;
  * my voices = one entry per cloned voice. The list body only handles navigation selection; add actions converge at
  * the bottom entry of each group (Online services = "Add custom service"; My voices = "Add voice" dropdown:
  * create / import / link from platform). Right column = management panel for the selected item; "Overview" = onboarding landing page.

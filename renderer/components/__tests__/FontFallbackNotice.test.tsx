@@ -41,14 +41,18 @@ it('names the fallback font and the covered sample', async () => {
       {...props}
       report={{
         fallbacks: [
-          { from: 'Helvetica', to: 'Apple SD Gothic Neo', sample: '지금' },
+          {
+            from: 'Helvetica',
+            to: 'Apple SD Gothic Neo',
+            sample: '\uc9c0\uae08',
+          },
         ],
         missingGlyphs: [],
       }}
     />,
   );
   expect(screen.getByRole('status')).toHaveTextContent('Apple SD Gothic Neo');
-  expect(screen.getByRole('status')).toHaveTextContent('지금');
+  expect(screen.getByRole('status')).toHaveTextContent('\uc9c0\uae08');
   expect(
     screen.getByRole('status').querySelector('[data-font-missing-glyphs]'),
   ).toBeNull();
@@ -81,7 +85,10 @@ it('recommends installed fonts that cover the whole subtitle and switches on cli
     success: true,
     data: {
       fonts: [
-        { name: 'Apple SD Gothic Neo', displayName: '산돌고딕' },
+        {
+          name: 'Apple SD Gothic Neo',
+          displayName: '\uc0b0\ub3cc\uace0\ub515',
+        },
         { name: 'Arial Unicode MS' },
       ],
       complete: true,
@@ -96,7 +103,9 @@ it('recommends installed fonts that cover the whole subtitle and switches on cli
     />,
   );
   expect(screen.getByText('fontRecommendLoading')).toBeVisible();
-  const button = await screen.findByRole('button', { name: /산돌고딕/ });
+  const button = await screen.findByRole('button', {
+    name: /\uc0b0\ub3cc\uace0\ub515/,
+  });
   expect(invoke).toHaveBeenCalledWith('subtitleMerge:recommendFonts', {
     subtitlePath: '/a.srt',
     sampleText: 'sample',

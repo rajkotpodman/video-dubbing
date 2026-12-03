@@ -428,7 +428,7 @@ function Ct2ModelRowActions({
   globalDownloading: boolean;
 }) {
   const endpoints = useDownloadEndpoints();
-  // base Agreement included（Such as https://hf-mirror.com），Keep consistent with settings page configuration。
+  // base Agreement included (Such as https://hf-mirror.com), Keep consistent with settings page configuration.
   const ct2CopyUrl = (s: string) => {
     const base =
       s === DownSource.HuggingFace
@@ -823,7 +823,7 @@ function TierSection({
 }
 
 export interface ModelLibrarySectionProps {
-  /** List of models for which engine to render（Driven by master-slave double column left column selection，Does not rely on global engine）。 */
+  /** List of models for which engine to render (Driven by master-slave double column left column selection, Does not rely on global engine). */
   engine: TranscriptionEngine;
   systemInfo: ISystemInfo;
   systemInfoLoaded: boolean;
@@ -832,8 +832,8 @@ export interface ModelLibrarySectionProps {
 }
 
 /**
- * Engine model list（Press incoming `engine` rendering：ggml gear / ct2 gear / FunASR / localCli Tips）。
- * From the original `ModelsTab` draw out，remove"Current engine context bar"，Completely decoupling model download and engine installation。
+ * Engine model list (Press incoming `engine` rendering: ggml gear / ct2 gear / FunASR / localCli Tips).
+ * From the original `ModelsTab` draw out, remove"Current engine context bar", Completely decoupling model download and engine installation.
  */
 const ModelLibrarySection: React.FC<ModelLibrarySectionProps> = ({
   engine,
@@ -891,7 +891,7 @@ const ModelLibrarySection: React.FC<ModelLibrarySectionProps> = ({
   const isParakeet = engine === 'parakeet';
   const isLocalCli = engine === 'localCli';
 
-  // Path override keys and sources for the current engine（Default / unified directory / Separate settings）
+  // Path override keys and sources for the current engine (Default / unified directory / Separate settings)
   const modelPathKey = isFasterWhisper
     ? 'fasterWhisperModelsPath'
     : isFunasr
@@ -947,7 +947,7 @@ const ModelLibrarySection: React.FC<ModelLibrarySectionProps> = ({
     const result = await window?.ipc?.invoke('selectDirectory');
     if (result.canceled) return;
 
-    // Chinese path hard check（design D6）：The local engine cannot read the CJK character path
+    // Chinese path hard check (design D6): The local engine cannot read the CJK character path
     if (!validateStoragePath(result.directoryPath).ok) {
       toast.error(t('pathContainsCjkError'));
       return;
@@ -972,7 +972,7 @@ const ModelLibrarySection: React.FC<ModelLibrarySectionProps> = ({
     }
   };
 
-  // Clear individual coverage，Recovery follows unified storage directory（CT2 The scene is restarted by the main process according to the effective path change Python runtime）
+  // Clear individual coverage, Recovery follows unified storage directory (CT2 The scene is restarted by the main process according to the effective path change Python runtime)
   const handleFollowStorageRoot = async () => {
     try {
       await window?.ipc?.invoke('setSettings', { [modelPathKey]: '' });
@@ -1102,9 +1102,9 @@ const ModelLibrarySection: React.FC<ModelLibrarySectionProps> = ({
     (isFasterWhisper && !!recommendedCt2Model);
   const trimmedQuery = modelQuery.trim();
 
-  // HuggingFace Department download source（official/Domestic mirror）：ggml/ct2/FunASR Share the same persistence preference。
-  // unified as「Click to select the source when downloading」——Pass Context Issued to the leaf component that actually initiates the download，
-  // Pop up bubbles on the spot to select the source，Zero resident footprint。The rest Sherpa Model families manage their own sources。
+  // HuggingFace Department download source (official/Domestic mirror): ggml/ct2/FunASR Share the same persistence preference.
+  // unified as "Click to select the source when downloading"——Pass Context Issued to the leaf component that actually initiates the download,
+  // Pop up bubbles on the spot to select the source, Zero resident footprint. The rest Sherpa Model families manage their own sources.
   const downloadSourceConfig: DownloadSourceConfig | null =
     isBuiltin || isFasterWhisper || isFunasr
       ? {

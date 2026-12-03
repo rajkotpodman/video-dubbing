@@ -100,6 +100,7 @@
     "composeStyleGroupMine": "My styles",
     "composeQuality": "Export quality",
     "composeEncoder": "Encoder",
+    "mirrorVideo": "Mirror / Flip video",
     "composeEncoderUnavailable": "(unavailable on this device)",
     "composeAudioHint": "The dub track will replace the original audio automatically",
     "composeContentHint": "Subtitles in the final video follow the \"Output content\" setting: {{content}}",
@@ -297,7 +298,7 @@
       "title": "Manual tuning",
       "desc": "Manually tune context length, VAD, repetition reduction and other low-level parameters.",
       "sectionTitle": "Manual parameters",
-      "sherpaNote": "For the current engine (FunASR / Qwen / FireRed / Parakeet), VAD is always on and there is no context-length / repetition concept. To fine-tune VAD sensitivity, use the Settings page."
+      "sherpaNote": "For the current engine (Parakeet), VAD is always on and there is no context-length / repetition concept. To fine-tune VAD sensitivity, use the Settings page."
     },
     "compare": {
       "toggle": "See how the effects differ",

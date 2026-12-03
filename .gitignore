@@ -1,11 +1,15 @@
 node_modules
 *.log
 .next
+out
 app
 dist
+release
 .idea
 .DS_Store
 .vscode
+.vs/
+.swc/
 .env
 .env.*
 docs/.docusaurus
@@ -28,3 +32,5 @@ extraResources/sherpa/native/
 # Local Python speech review test caches
 __pycache__/
 .andromity/
+repos/
+external-repos/

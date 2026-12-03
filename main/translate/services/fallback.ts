@@ -1,12 +1,10 @@
 import { TranslatorFunction } from '../types';
 import { logMessage } from '../../helpers/storeManager';
 import {
-  youdaoFreeTranslator,
   bingFreeTranslator,
   googleFreeTranslator,
   deeplxTranslator,
 } from '../../service';
-import { getYoudaoFreeAvailability } from '../../service/youdaoFree';
 import { getGoogleFreeAvailability } from '../../service/googleFree';
 import {
   isTaskCancelledError,
@@ -26,7 +24,6 @@ import type { TranslationRequestOptions } from '../types';
  */
 
 const SOURCE_MAP: Record<string, TranslatorFunction> = {
-  youdaoFree: youdaoFreeTranslator as unknown as TranslatorFunction,
   bingFree: bingFreeTranslator as unknown as TranslatorFunction,
   googleFree: googleFreeTranslator as unknown as TranslatorFunction,
   deeplx: deeplxTranslator as unknown as TranslatorFunction,
@@ -50,7 +47,6 @@ const AVAILABILITY: Record<
   string,
   () => { available: boolean; retryAfterMs?: number }
 > = {
-  youdaoFree: getYoudaoFreeAvailability,
   googleFree: getGoogleFreeAvailability,
 };
 

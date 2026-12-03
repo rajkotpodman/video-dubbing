@@ -1,7 +1,7 @@
 /**
- * 「Engines and models」right column：Overview panel（Default floor view）——local/Concept card of two types of sources in the cloud
- * + ready state + Recommended starting path。and dubbing services page TtsOverviewPanel isomorphism，
- * Unify three configuration pages（engine/Translate/sound）landing line。
+ * "Engines and models" right column: Overview panel (Default floor view)——local/Concept card of two types of sources in the cloud
+ * + ready state + Recommended starting path. and dubbing services page TtsOverviewPanel isomorphism,
+ * Unify three configuration pages (engine/Translate/sound) landing line.
  */
 import React from 'react';
 import { useTranslation } from 'next-i18next';
@@ -22,15 +22,15 @@ function ReadyDot({ ready }: { ready: boolean }) {
 }
 
 export interface EngineOverviewProps {
-  /** Local engine readiness number（tone === 'ready'） */
+  /** Local engine readiness number (tone === 'ready') */
   localReadyCount: number;
   localTotal: number;
   /** Number of configured instances in the cloud */
   cloudConfiguredCount: number;
   cloudTotal: number;
-  /** builtin Is there already a model available?（Recommended starting path 1 of ready state） */
+  /** builtin Is there already a model available? (Recommended starting path 1 of ready state) */
   builtinReady: boolean;
-  /** First configured cloud entry viewId（If none, it is the first cloud entry，used to jump） */
+  /** First configured cloud entry viewId (If none, it is the first cloud entry, used to jump) */
   firstCloudViewId: string | null;
   anyCloudConfigured: boolean;
   onOpenView: (viewId: string) => void;

@@ -1,13 +1,16 @@
 'use strict';
 /**
- * single sherpa-onnx Probe use case（One process per use case，see lib.mjs of runCase）。
- * stdin incoming UTF-8 JSON：{ repoRoot, kind, ... }；The result ends with `RESULT:<json>` print to stdout。
+ * Single sherpa-onnx probe case (one process per case; see runCase in lib.mjs).
+ * stdin receives UTF-8 JSON: { repoRoot, kind, ... }. The result is printed to
+ * stdout with `RESULT:<json>` at the end.
  *
  * kind:
- *  - vad                   Created with the given model path Silero VAD，Feed voice，Count the number of speech segments
- *  - readWave / writeWave  native reading and writing wav
- *  - denoiser              Created with the given model path gtcrn Noise reducer
- *  - worker-detect-speech  to worker_threads run real sherpa-worker.js，send detectSpeech Request
+ *  - vad                   Create a Silero VAD from the supplied model path,
+ *                          process speech, and count the speech segments.
+ *  - readWave / writeWave  Native WAV reading and writing.
+ *  - denoiser              Create a gtcrn denoiser from the supplied model path.
+ *  - worker-detect-speech  Run the real sherpa-worker.js in worker_threads and
+ *                          send a detectSpeech request.
  */
 const fs = require('node:fs');
 const {
@@ -38,7 +41,7 @@ function runWriteWave(sherpa) {
   for (let i = 0; i < samples.length; i += 1) {
     samples[i] = Math.sin(i / 20) * 0.3;
   }
-  // Native writeWave On failure only returns false、No mistake。
+  // Native writeWave On failure only returns false,No mistake.
   const returned = sherpa.writeWave(payload.file, {
     samples,
     sampleRate: SAMPLE_RATE,

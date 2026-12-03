@@ -1711,6 +1711,8 @@ interface DubTrackOptions {
   config: DubbingConfig;
   overflow?: DubbingOverflowMode;
   overlapMode?: DubbingOverlapMode;
+  /** Headless pipeline mode: allow overlong cues to be handled by overflow ('shift' | 'truncate') in buildSessionPlan. */
+  allowOverlong?: boolean;
   signal?: AbortSignal;
   /**
    * Shifted subtitle output: always = write whenever requested (workbench export semantics);
@@ -1747,8 +1749,11 @@ async function buildDubTrackUnlocked(
   const slotByIndex = new Map(slots.map((slot) => [slot.index, slot]));
   const unresolved = session.cues.filter((cue) => {
     if (!normalizeDubbingSpeechText(cue.text)) return false;
+    if (!cue.wavPath) return true;
+    if (opts.allowOverlong) {
+      return !['done', 'accepted', 'overlong'].includes(cue.status);
+    }
     return (
-      !cue.wavPath ||
       !['done', 'accepted'].includes(cue.status) ||
       wavDurationMs(cue.wavPath) > (slotByIndex.get(cue.index)?.slotMs ?? 0)
     );

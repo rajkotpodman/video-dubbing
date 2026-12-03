@@ -1,7 +1,7 @@
 /**
- * 「Translation services」right column：Overview panel（Default floor view）——free/AI/Traditional machine-turned three-category concept cards
- * + configuration status + Recommended starting path + More settings（Read through the summary prompts）。with engine page
- * EngineOverviewPanel、Dubbing service page TtsOverviewPanel isomorphism，Unify the landing flow of the three configuration pages。
+ * "Translation services" right column: Overview panel (Default floor view)——free/AI/Traditional machine-turned three-category concept cards
+ * + configuration status + Recommended starting path + More settings (Read through the summary prompts). with engine page
+ * EngineOverviewPanel, Dubbing service page TtsOverviewPanel isomorphism, Unify the landing flow of the three configuration pages.
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'next-i18next';
@@ -70,7 +70,7 @@ export default function TranslationOverviewPanel({
 
   const handlePromptOpenChange = (open: boolean) => {
     setPromptOpen(open);
-    // Edited when the pop-up window is closed flush，Refresh「Customized」logo
+    // Edited when the pop-up window is closed flush, Refresh "Customized" logo
     if (!open) void refreshPromptCustomized();
   };
 
@@ -89,7 +89,7 @@ export default function TranslationOverviewPanel({
       desc: t('overview.pathAiDesc'),
       action: t('overview.pathAiAction'),
       ready: aiReady,
-      onGo: () => onSelectProvider('deepseek'),
+      onGo: () => onSelectProvider('Gemini'),
     },
     {
       key: 'custom',
@@ -200,7 +200,7 @@ export default function TranslationOverviewPanel({
         </div>
       </div>
 
-      {/* More settings：low frequency items，Expand on demand，Not permanent page */}
+      {/* More settings: low frequency items, Expand on demand, Not permanent page */}
       <div className="space-y-2">
         <p className="text-xs font-medium text-muted-foreground">
           {t('overview.moreSettings')}

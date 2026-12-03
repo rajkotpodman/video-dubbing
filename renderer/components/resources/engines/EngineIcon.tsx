@@ -2,19 +2,19 @@ import React from 'react';
 import type { TranscriptionEngine } from '../../../../types/engine';
 
 interface EngineIconProps {
-  /** real engine id，or merge display groups 'sherpa'。 */
+  /** real engine id, or merge display groups 'sherpa'. */
   engine: TranscriptionEngine | 'sherpa';
   className?: string;
 }
 
 /**
- * Branded icons for each transcription engine。Prioritize the use of color markings that represent the characteristics of the engine，
- * instead of a generic monochrome icon，Easy to distinguish at a glance in the engine list：
- * - builtin（whisper.cpp，Built-in local）：Sound waves inside the chip
- * - fasterWhisper（Focus on speed）：lightning
- * - funasr（Alibaba Damo Academy）：orange sound wave（speech recognition）
- * - sherpa（Local multi-model merge group）：stacked sonic layers，signal「Multiple models share one runtime library」
- * - localCli（local command line）：terminal prompt
+ * Branded icons for each transcription engine. Prioritize the use of color markings that represent the characteristics of the engine,
+ * instead of a generic monochrome icon, Easy to distinguish at a glance in the engine list:
+ * - builtin (whisper.cpp, Built-in local): Sound waves inside the chip
+ * - fasterWhisper (Focus on speed): lightning
+ * - funasr (Alibaba Damo Academy): orange sound wave (speech recognition)
+ * - sherpa (Local multi-model merge group): stacked sonic layers, signal "Multiple models share one runtime library"
+ * - localCli (local command line): terminal prompt
  */
 const EngineIcon: React.FC<EngineIconProps> = ({ engine, className }) => {
   if (engine === 'sherpa') {
@@ -176,7 +176,7 @@ const EngineIcon: React.FC<EngineIconProps> = ({ engine, className }) => {
       </svg>
     );
   }
-  // builtin（whisper.cpp）
+  // builtin (whisper.cpp)
   return (
     <svg
       viewBox="0 0 24 24"

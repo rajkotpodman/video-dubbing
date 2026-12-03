@@ -74,7 +74,7 @@ export default function DubbingPanel({
   const { t } = useTranslation('dubbing');
   const router = useRouter();
   const locale =
-    typeof router.query.locale === 'string' ? router.query.locale : 'zh';
+    typeof router.query.locale === 'string' ? router.query.locale : 'en';
   const inspector = Boolean(gateProject && gateFile);
   const dub = useDubbing({
     initialSubtitlePath,

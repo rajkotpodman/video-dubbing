@@ -633,22 +633,19 @@ async function main() {
   });
 
   await test('Prefilled issue: environment summary only, no logs; params round-trip; long fields are truncated', () => {
-    const url = buildIssueUrl(
-      {
-        appVersion: '4.1.0',
-        os: 'win32 10.0.19045 (x64)',
-        cpuModel: 'Intel(R) Xeon(R) CPU E3-1230 V2',
-        gpuNames: ['GTX 1060'],
-        latestCrash: 'illegal-instruction (ILLEGAL_INSTRUCTION 0xC000001D)',
-      },
-      'zh',
-    );
+    const url = buildIssueUrl({
+      appVersion: '4.1.0',
+      os: 'win32 10.0.19045 (x64)',
+      cpuModel: 'Intel(R) Xeon(R) CPU E3-1230 V2',
+      gpuNames: ['GTX 1060'],
+      latestCrash: 'illegal-instruction (ILLEGAL_INSTRUCTION 0xC000001D)',
+    });
     const parsed = new URL(url);
     assert.equal(
       parsed.origin + parsed.pathname,
       'https://github.com/rajkotpodman/video-dubbing/issues/new',
     );
-    assert.equal(parsed.searchParams.get('title'), '\u95ea\u9000\u53cd\u9988');
+    assert.equal(parsed.searchParams.get('title'), 'Crash report');
     const body = parsed.searchParams.get('body') ?? '';
     for (const expected of [
       'Video Dubbing: 4.1.0',
@@ -656,39 +653,33 @@ async function main() {
       'E3-1230 V2',
       'GTX 1060',
       '0xC000001D',
-      '\u8bca\u65ad\u5305',
+      'What happened',
     ]) {
       assert.ok(body.includes(expected), expected);
     }
 
     const en =
       new URL(
-        buildIssueUrl(
-          {
-            appVersion: '1',
-            os: 'x',
-            cpuModel: null,
-            gpuNames: [],
-            latestCrash: null,
-          },
-          'en',
-        ),
+        buildIssueUrl({
+          appVersion: '1',
+          os: 'x',
+          cpuModel: null,
+          gpuNames: [],
+          latestCrash: null,
+        }),
       ).searchParams.get('body') ?? '';
     assert.ok(en.includes('Environment'));
     assert.ok(en.includes('CPU: unknown'));
     assert.ok(!en.includes('GPU:'));
     assert.ok(!en.includes('Latest crash'));
 
-    const long = buildIssueUrl(
-      {
-        appVersion: '1',
-        os: 'x'.repeat(5000),
-        cpuModel: 'y'.repeat(5000),
-        gpuNames: ['z'.repeat(5000)],
-        latestCrash: 'w'.repeat(5000),
-      },
-      'en',
-    );
+    const long = buildIssueUrl({
+      appVersion: '1',
+      os: 'x'.repeat(5000),
+      cpuModel: 'y'.repeat(5000),
+      gpuNames: ['z'.repeat(5000)],
+      latestCrash: 'w'.repeat(5000),
+    });
     assert.ok(long.length < 2500, `URL too long: ${long.length}`);
   });
 

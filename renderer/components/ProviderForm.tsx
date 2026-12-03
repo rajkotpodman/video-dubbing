@@ -106,20 +106,33 @@ export const ProviderForm: React.FC<ProviderFormProps> = ({
       fallbackModels?: string[];
     }
   > = {
-    DeerAPI: { fallbackModels: ['gpt-3.5-turbo', 'gpt-4'] },
-    deepseek: {
-      fallbackModels: ['deepseek-chat', 'deepseek-reasoner'],
-    },
-    siliconflow: {
-      params: { sub_type: 'chat' },
+    Gemini: {
       fallbackModels: [
-        'deepseek-ai/DeepSeek-V3',
-        'Qwen/Qwen2.5-7B-Instruct',
-        'THUDM/glm-4-9b-chat',
+        'gemini-2.5-flash',
+        'gemini-2.0-flash',
+        'gemini-3.5-flash-lite',
+        'gemini-3.8-flash',
       ],
     },
-    qwen: {
-      fallbackModels: ['qwen-turbo', 'qwen-plus', 'qwen-max'],
+    groq: {
+      fallbackModels: [
+        'llama-3.3-70b-versatile',
+        'llama-3.1-8b-instant',
+        'openai/gpt-oss-120b',
+        'openai/gpt-oss-20b',
+      ],
+    },
+    openrouter: {
+      fallbackModels: [
+        'google/gemma-3-27b-it:free',
+        'meta-llama/llama-3.3-70b-instruct:free',
+      ],
+    },
+    cerebras: {
+      fallbackModels: ['llama-3.3-70b', 'llama3.1-8b'],
+    },
+    mistral: {
+      fallbackModels: ['mistral-small-latest', 'ministral-8b-latest'],
     },
   };
 
@@ -286,7 +299,7 @@ export const ProviderForm: React.FC<ProviderFormProps> = ({
     );
   };
 
-  const FREE_CHAIN_SOURCES = ['youdaoFree', 'bingFree', 'googleFree', 'deeplx'];
+  const FREE_CHAIN_SOURCES = ['bingFree', 'googleFree', 'deeplx'];
 
   const renderChainEditor = (
     value: string,

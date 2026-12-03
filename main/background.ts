@@ -280,7 +280,10 @@ app.on('before-quit', (event) => {
   }
 
   const settings = store.get('settings');
-  const userLanguage = settings?.language || 'zh'; // Default to Chinese ('zh')
+  if (settings?.language !== 'en') {
+    store.set('settings', { ...settings, language: 'en' });
+  }
+  const userLanguage = 'en';
 
   let desktopWindow: Electron.BrowserWindow | undefined;
   let updaterRegistered = false;
@@ -317,7 +320,6 @@ app.on('before-quit', (event) => {
     setupWindowCloseBehavior(desktopWindow);
     setupRendererRecovery(desktopWindow, {
       isQuitting: getIsQuitting,
-      language: () => store.get('settings')?.language || userLanguage,
       showMessageBox: (window, options) =>
         dialog.showMessageBox(window, options),
     });

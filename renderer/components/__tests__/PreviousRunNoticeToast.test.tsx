@@ -33,6 +33,13 @@ function setup(notice: PreviousRunNotice | null) {
 
 beforeEach(() => warning.mockClear());
 
+test('skips the previous-run lookup outside Electron', () => {
+  window.ipc = undefined as any;
+
+  expect(() => render(<PreviousRunNoticeToast />)).not.toThrow();
+  expect(warning).not.toHaveBeenCalled();
+});
+
 test('no evidence means no toast and nothing to acknowledge', async () => {
   const { invoke } = setup(null);
 

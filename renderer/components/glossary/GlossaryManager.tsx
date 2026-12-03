@@ -56,10 +56,14 @@ import type { Glossary, GlossaryEntry } from '../../../types/glossary';
 import GlossaryEntryDialog from './GlossaryEntryDialog';
 
 const PROVIDER_GUIDES = [
-  { key: 'baidu', url: 'https://fanyi-api.baidu.com/' },
-  { key: 'aliyun', url: 'https://mt.console.aliyun.com/' },
-  { key: 'volc', url: 'https://console.volcengine.com/translate/home' },
-  { key: 'tencent', url: 'https://console.cloud.tencent.com/tmt' },
+  {
+    key: 'deeplApi',
+    url: 'https://developers.deepl.com/docs/api-reference/glossaries',
+  },
+  {
+    key: 'googleCloud',
+    url: 'https://cloud.google.com/translate/docs/advanced/glossary',
+  },
 ] as const;
 
 export default function GlossaryManager() {

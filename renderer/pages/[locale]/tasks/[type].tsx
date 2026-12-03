@@ -114,7 +114,7 @@ export default function TaskPage() {
   const router = useRouter();
   const slug = typeof router.query.type === 'string' ? router.query.type : '';
   const locale =
-    typeof router.query.locale === 'string' ? router.query.locale : 'zh';
+    typeof router.query.locale === 'string' ? router.query.locale : 'en';
   const typeDef = getTaskTypeBySlug(slug);
 
   const { t } = useTranslation('tasks');
@@ -2160,7 +2160,7 @@ export default function TaskPage() {
 }
 
 export function getStaticPaths() {
-  const locales = ['en', 'zh'];
+  const locales = ['en'];
   return {
     fallback: false,
     paths: locales.flatMap((locale) =>

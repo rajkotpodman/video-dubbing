@@ -33,6 +33,7 @@
   "compositionToolbar": "Composition",
   "operationFailed": "Composition settings or media could not be loaded or saved.",
   "retry": "Retry",
+  "presetCompactBottom": "Compact Bottom Single-Line",
   "canvas": {
     "moveSubtitle": "Move subtitle position",
     "safeArea": "Safe area guides",

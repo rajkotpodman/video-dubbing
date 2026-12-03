@@ -1,14 +1,31 @@
-import type { TtsProvider } from '../../types/ttsProvider';
+import {
+  TTS_EDGE,
+  buildTtsInstanceFromPreset,
+  getTtsProviderType,
+  type TtsProvider,
+} from '../../types/ttsProvider';
 import { store } from './store';
 import { assertProviderList } from '../../types/providerPersistence';
 
 /**
  * Read/write management for cloud dubbing (TTS) provider instances (patterned after asrProviderManager).
- * Built-in instances are not auto-initialized (even zero-credential types like Edge are added explicitly by the user); defaults to an empty list.
+ * A fresh install starts with the free Edge TTS instance; an explicitly empty list remains empty.
  */
 export function getTtsProviders(): TtsProvider[] {
   const stored = store.get('ttsProviders');
-  const providers = stored === undefined ? [] : stored;
+  const edge = stored === undefined ? getTtsProviderType(TTS_EDGE) : undefined;
+  const providers =
+    stored ??
+    (edge
+      ? [
+          buildTtsInstanceFromPreset(
+            edge,
+            undefined,
+            () => 'tts_edge_default',
+          ),
+        ]
+      : []);
+  if (stored === undefined) store.set('ttsProviders', providers);
   assertProviderList(providers);
   return providers;
 }

@@ -4,11 +4,11 @@ import { GpuAccelerationCard } from '@/components/settings';
 import CpuAdvisoryNotice from '@/components/diagnostics/CpuAdvisoryNotice';
 
 /**
- * builtin（whisper.cpp）engine panel。
+ * builtin (whisper.cpp) engine panel.
  *
- * GPU speed up（whisper.cpp of CUDA/Vulkan addon）Only serve this engine，Therefore, it is collapsed into this panel and presented inline.
- * （`variant="embedded"`：Compact status summary resident + 「management/Advanced」Collapse by default；CUDA Download drawer from within the page
- * open，Never open a drawer nested in a pop-up window）。
+ * GPU speed up (whisper.cpp of CUDA/Vulkan addon) Only serve this engine, Therefore, it is collapsed into this panel and presented inline.
+ * (`variant="embedded"`: Compact status summary resident + "management/Advanced" Collapse by default; CUDA Download drawer from within the page
+ * open, Never open a drawer nested in a pop-up window).
  */
 const BuiltinPanel: React.FC = () => {
   const { t } = useTranslation('resources');

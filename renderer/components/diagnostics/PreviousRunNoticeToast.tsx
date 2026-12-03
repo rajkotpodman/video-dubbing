@@ -40,8 +40,11 @@ export function PreviousRunNoticeToast() {
   tRef.current = t;
 
   useEffect(() => {
+    const ipc = window.ipc;
+    if (!ipc) return;
+
     let cancelled = false;
-    window.ipc
+    ipc
       .invoke('crash:previous-run-notice')
       .then((notice: PreviousRunNotice | null) => {
         // In dev mode the component mounts twice: the cancelled mount must not consume the notice
@@ -67,7 +70,7 @@ export function PreviousRunNoticeToast() {
               window.dispatchEvent(new CustomEvent('app-open-diagnostics')),
           },
         });
-        return window.ipc.invoke('crash:dismiss-previous-run-notice');
+        return ipc.invoke('crash:dismiss-previous-run-notice');
       })
       .catch(() => {
         // Failing to fetch the notice does not affect normal usage

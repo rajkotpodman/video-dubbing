@@ -659,8 +659,8 @@ export default function CloneVoiceWizard({
           {/* ── Step 1 Select material ── */}
           {step === 1 && (
             <div className="space-y-3">
-              {/* Engine selection: local free / Volcengine clone (requires slot) / ElevenLabs IVC */}
-              <div className="grid grid-cols-3 gap-2">
+              {/* Engine selection: local free / ElevenLabs IVC */}
+              <div className="grid grid-cols-2 gap-2">
                 {(
                   [
                     {
@@ -668,14 +668,6 @@ export default function CloneVoiceWizard({
                       enabled: true,
                       title: t('engineZipvoiceTitle'),
                       desc: t('engineZipvoiceDesc'),
-                    },
-                    {
-                      id: 'volcengine' as VoiceCloneEngine,
-                      enabled: !!volcProvider,
-                      title: t('engineVolcTitle'),
-                      desc: volcProvider
-                        ? t('engineVolcDesc')
-                        : t('engineVolcNeedProvider'),
                     },
                     {
                       id: 'elevenlabs' as VoiceCloneEngine,
