@@ -104,7 +104,7 @@ async function main() {
 
   // 7. Common-font ranking matches English and localized names, case-insensitively.
   assert.equal(commonFontRank(['pingfang sc']), 0);
-  assert.equal(commonFontRank(['Pingfang-Jane']), 0);
+  assert.equal(commonFontRank(['\u82f9\u65b9-\u7b80']), 0);
   assert.ok(commonFontRank(['Arial'])! > commonFontRank(['Microsoft YaHei'])!);
   assert.equal(commonFontRank(['Hiragino Sans W3']), undefined);
   assert.equal(commonFontRank([]), undefined);
@@ -119,14 +119,14 @@ async function main() {
     localizedFamilyNames(
       face({
         en: 'Heiti TC',
-        'zh-TW': 'black body-Traditional',
-        ja: 'black body-Traditional',
-        zh: 'black body-Traditional',
+        'zh-TW': '\u9ed1\u9ad4-\u7e41',
+        ja: '\u9ed2\u4f53-\u7e41',
+        zh: '\u9ed1\u4f53-\u7e41',
       }),
     ),
     {
-      displayName: 'black body-Traditional',
-      localizedNames: ['black body-Traditional', 'black body-Traditional', 'black body-Traditional'],
+      displayName: '\u9ed1\u4f53-\u7e41',
+      localizedNames: ['\u9ed1\u9ad4-\u7e41', '\u9ed2\u4f53-\u7e41', '\u9ed1\u4f53-\u7e41'],
     },
   );
   assert.deepEqual(localizedFamilyNames(face({ en: 'Heiti TC' })), {
