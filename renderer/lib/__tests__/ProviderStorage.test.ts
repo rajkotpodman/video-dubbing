@@ -31,20 +31,25 @@ test.each([getAsrProviders, getTtsProviders, getAndInitializeProviders])(
   },
 );
 
-test.each([
-  [getAsrProviders, setAsrProviders],
-  [getTtsProviders, setTtsProviders],
-])(
-  'missing cloud lists are empty but failed writes are never acknowledged (%p)',
-  async (read, write) => {
-    expect(read()).toEqual([]);
-    const failure = new Error('EACCES');
-    (store.set as jest.Mock).mockImplementation(() => {
-      throw failure;
-    });
-    expect(() => write!([])).toThrow(failure);
-  },
-);
+test('missing asr list is empty and failed writes are never acknowledged', async () => {
+  expect(getAsrProviders()).toEqual([]);
+  const failure = new Error('EACCES');
+  (store.set as jest.Mock).mockImplementation(() => {
+    throw failure;
+  });
+  expect(() => setAsrProviders([])).toThrow(failure);
+});
+
+test('missing tts list seeds default edge provider and failed writes are never acknowledged', async () => {
+  expect(getTtsProviders()).toEqual([
+    expect.objectContaining({ id: 'tts_edge_default', type: 'edge' }),
+  ]);
+  const failure = new Error('EACCES');
+  (store.set as jest.Mock).mockImplementation(() => {
+    throw failure;
+  });
+  expect(() => setTtsProviders([])).toThrow(failure);
+});
 
 test('translation initialization and migration surface real write failures', async () => {
   (store.set as jest.Mock).mockImplementation(() => {

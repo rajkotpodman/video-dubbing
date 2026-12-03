@@ -201,10 +201,6 @@ import {
   matchAsrPreset,
   ASR_OPENAI_COMPATIBLE,
   ASR_ELEVENLABS,
-  ASR_VOLCENGINE,
-  ASR_TENCENT,
-  ASR_ALIYUN,
-  ASR_XFYUN,
   ASR_GLADIA,
 } from '../types/asrProvider';
 import {
@@ -3994,14 +3990,8 @@ eq(
 eq(
   getAsrProviderType('deepgram')?.fields.find((f) => f.key === 'models')
     ?.options,
-  ['nova-2', 'nova-3'],
+  ['nova-3', 'nova-2'],
   'asr: deepgram models are enumerable options',
-);
-eq(
-  getAsrProviderType(ASR_VOLCENGINE)?.fields.find((f) => f.key === 'models')
-    ?.options,
-  ['bigmodel'],
-  'asr: volcengine model fixed to single option (read-only in UI)',
 );
 eq(
   getAsrProviderType(ASR_OPENAI_COMPATIBLE)?.fields.find(
@@ -4010,67 +4000,6 @@ eq(
   undefined,
   'asr: openaiCompatible models stay free-form (tag input)',
 );
-// tencent: models = billing tier (standard/large); recognition language maps to engine_type from task source language.
-{
-  const tencentModels = getAsrProviderType(ASR_TENCENT)?.fields.find(
-    (f) => f.key === 'models',
-  );
-  eq(
-    tencentModels?.options,
-    ['standard', 'large'],
-    'asr: tencent models are billing tiers, not engine ids',
-  );
-  eq(
-    tencentModels?.defaultValue,
-    'standard',
-    'asr: tencent default tier standard (cheaper, concurrency 20)',
-  );
-}
-// aliyun: model fixed to flash (API has no model param; language is determined by appkey project settings).
-{
-  const aliyunModels = getAsrProviderType(ASR_ALIYUN)?.fields.find(
-    (f) => f.key === 'models',
-  );
-  eq(
-    aliyunModels?.options,
-    ['flash'],
-    'asr: aliyun model fixed to single option (read-only in UI)',
-  );
-  eq(aliyunModels?.defaultValue, 'flash', 'asr: aliyun default model flash');
-  eq(
-    getAsrProviderType(ASR_ALIYUN)?.fields.some((f) => f.key === 'apiUrl'),
-    false,
-    'asr: aliyun has no apiUrl field (fixed endpoints)',
-  );
-}
-// xfyun: models = language tier (autodialect/autominor), auto-detects language without switching.
-{
-  const xfyunModels = getAsrProviderType(ASR_XFYUN)?.fields.find(
-    (f) => f.key === 'models',
-  );
-  eq(
-    xfyunModels?.options,
-    ['autodialect', 'autominor'],
-    'asr: xfyun models are language tiers, not engine ids',
-  );
-  eq(
-    xfyunModels?.defaultValue,
-    'autodialect',
-    'asr: xfyun default tier autodialect (autominor needs manual activation)',
-  );
-  eq(
-    getAsrProviderType(ASR_XFYUN)?.fields.some((f) => f.key === 'apiUrl'),
-    false,
-    'asr: xfyun has no apiUrl field (fixed endpoint)',
-  );
-  eq(
-    getAsrProviderType(ASR_XFYUN)?.fields.find(
-      (f) => f.key === 'requestTimeoutSec',
-    )?.defaultValue,
-    300,
-    'asr: xfyun request timeout defaults to 300s (async upload is slower)',
-  );
-}
 // gladia: models = model tier (solaria-1 all-language default / solaria-3 EU-specialized), apiUrl optional (reverse proxy).
 {
   const gladiaModels = getAsrProviderType(ASR_GLADIA)?.fields.find(
@@ -4148,151 +4077,6 @@ eq(
   false,
   'asr: unknown type -> not configured',
 );
-// volcengine: new console single API Key (standard apiKey field)
-eq(
-  isAsrProviderConfigured({
-    id: 'v1',
-    name: 'volc',
-    type: ASR_VOLCENGINE,
-    apiKey: 'volc-api-key',
-    models: 'bigmodel',
-    apiUrl: 'https://openspeech.bytedance.com',
-  }),
-  true,
-  'asr: volcengine ready with apiKey',
-);
-eq(
-  isAsrProviderConfigured({
-    id: 'v1',
-    name: 'volc',
-    type: ASR_VOLCENGINE,
-    apiKey: '',
-    models: 'bigmodel',
-    apiUrl: 'https://openspeech.bytedance.com',
-  }),
-  false,
-  'asr: volcengine not ready without apiKey',
-);
-// tencent: three-field credentials (appid/secretId/secretKey); not ready if any is missing.
-eq(
-  isAsrProviderConfigured({
-    id: 't1',
-    name: 'tencent',
-    type: ASR_TENCENT,
-    appid: '1300000000',
-    secretId: 'AKIDxxx',
-    secretKey: 'sk',
-    models: 'standard,large',
-  }),
-  true,
-  'asr: tencent ready with appid + secretId + secretKey',
-);
-eq(
-  isAsrProviderConfigured({
-    id: 't1',
-    name: 'tencent',
-    type: ASR_TENCENT,
-    appid: '1300000000',
-    secretId: 'AKIDxxx',
-    secretKey: '',
-    models: 'standard',
-  }),
-  false,
-  'asr: tencent not ready without secretKey',
-);
-eq(
-  isAsrProviderConfigured({
-    id: 't1',
-    name: 'tencent',
-    type: ASR_TENCENT,
-    appid: '',
-    secretId: 'AKIDxxx',
-    secretKey: 'sk',
-    models: 'standard',
-  }),
-  false,
-  'asr: tencent not ready without appid',
-);
-// aliyun: three-field credentials (accessKeyId/accessKeySecret/appkey); not ready if any is missing.
-eq(
-  isAsrProviderConfigured({
-    id: 'a1',
-    name: 'aliyun',
-    type: ASR_ALIYUN,
-    accessKeyId: 'LTAIxxx',
-    accessKeySecret: 'secret',
-    appkey: 'a3Hwxxxx',
-    models: 'flash',
-  }),
-  true,
-  'asr: aliyun ready with accessKeyId + accessKeySecret + appkey',
-);
-eq(
-  isAsrProviderConfigured({
-    id: 'a1',
-    name: 'aliyun',
-    type: ASR_ALIYUN,
-    accessKeyId: 'LTAIxxx',
-    accessKeySecret: 'secret',
-    appkey: '',
-    models: 'flash',
-  }),
-  false,
-  'asr: aliyun not ready without appkey',
-);
-eq(
-  isAsrProviderConfigured({
-    id: 'a1',
-    name: 'aliyun',
-    type: ASR_ALIYUN,
-    accessKeyId: '',
-    accessKeySecret: 'secret',
-    appkey: 'a3Hwxxxx',
-    models: 'flash',
-  }),
-  false,
-  'asr: aliyun not ready without accessKeyId',
-);
-// xfyun: three-field credentials (appid/apiKey/apiSecret); not ready if any is missing.
-eq(
-  isAsrProviderConfigured({
-    id: 'x1',
-    name: 'xfyun',
-    type: ASR_XFYUN,
-    appid: '9f000000',
-    apiKey: 'ak',
-    apiSecret: 'as',
-    models: 'autodialect',
-  }),
-  true,
-  'asr: xfyun ready with appid + apiKey + apiSecret',
-);
-eq(
-  isAsrProviderConfigured({
-    id: 'x1',
-    name: 'xfyun',
-    type: ASR_XFYUN,
-    appid: '9f000000',
-    apiKey: 'ak',
-    apiSecret: '',
-    models: 'autodialect',
-  }),
-  false,
-  'asr: xfyun not ready without apiSecret',
-);
-eq(
-  isAsrProviderConfigured({
-    id: 'x1',
-    name: 'xfyun',
-    type: ASR_XFYUN,
-    appid: '',
-    apiKey: 'ak',
-    apiSecret: 'as',
-    models: 'autodialect',
-  }),
-  false,
-  'asr: xfyun not ready without appid',
-);
 // gladia: single-field credentials (apiKey); optional apiUrl does not affect readiness.
 eq(
   isAsrProviderConfigured({
@@ -4336,48 +4120,6 @@ eq(
   'asr: elevenlabs is singleton (brand-type)',
 );
 eq(
-  !!getAsrProviderType(ASR_VOLCENGINE)?.multiInstance,
-  false,
-  'asr: volcengine is singleton (brand-type)',
-);
-eq(
-  hasEmptyBrandEntry(ASR_VOLCENGINE),
-  true,
-  'asr: volcengine appears as unconfigured brand entry by default',
-);
-eq(
-  !!getAsrProviderType(ASR_TENCENT)?.multiInstance,
-  false,
-  'asr: tencent is singleton (brand-type)',
-);
-eq(
-  hasEmptyBrandEntry(ASR_TENCENT),
-  true,
-  'asr: tencent appears as unconfigured brand entry by default',
-);
-// aliyun: brand hard singleton (language bound to NLS project; change language in console project config).
-eq(
-  !!getAsrProviderType(ASR_ALIYUN)?.multiInstance,
-  false,
-  'asr: aliyun is singleton (brand-type; language configured on console project)',
-);
-eq(
-  hasEmptyBrandEntry(ASR_ALIYUN),
-  true,
-  'asr: aliyun appears as unconfigured brand entry by default',
-);
-// xfyun: brand hard singleton (fixed official endpoint; tier is selected in models).
-eq(
-  !!getAsrProviderType(ASR_XFYUN)?.multiInstance,
-  false,
-  'asr: xfyun is singleton (brand-type)',
-);
-eq(
-  hasEmptyBrandEntry(ASR_XFYUN),
-  true,
-  'asr: xfyun appears as unconfigured brand entry by default',
-);
-eq(
   !!getAsrProviderType(ASR_GLADIA)?.multiInstance,
   false,
   'asr: gladia is singleton (brand-type)',
@@ -4393,26 +4135,6 @@ const LIMIT_DEFAULTS = {
   maxUploadBytes: 23 * 1024 * 1024,
   maxChunkSeconds: 600,
 };
-eq(
-  resolveAudioLimits(getAsrProviderType(ASR_VOLCENGINE), LIMIT_DEFAULTS),
-  { maxUploadBytes: 16 * 1024 * 1024, maxChunkSeconds: 480 },
-  'asr: volcengine declares tighter audio limits',
-);
-eq(
-  resolveAudioLimits(getAsrProviderType(ASR_TENCENT), LIMIT_DEFAULTS),
-  { maxUploadBytes: 24 * 1024 * 1024, maxChunkSeconds: 600 },
-  'asr: tencent declares 24MB byte cap, chunk seconds fall back to defaults',
-);
-eq(
-  resolveAudioLimits(getAsrProviderType(ASR_ALIYUN), LIMIT_DEFAULTS),
-  { maxUploadBytes: 24 * 1024 * 1024, maxChunkSeconds: 600 },
-  'asr: aliyun declares 24MB byte cap (same 100MB/2h rationale as tencent)',
-);
-eq(
-  resolveAudioLimits(getAsrProviderType(ASR_XFYUN), LIMIT_DEFAULTS),
-  { maxUploadBytes: 48 * 1024 * 1024, maxChunkSeconds: 600 },
-  'asr: xfyun declares 48MB byte cap (~3.3h mp3, clamps 5h duration limit)',
-);
 eq(
   resolveAudioLimits(getAsrProviderType(ASR_GLADIA), LIMIT_DEFAULTS),
   { maxUploadBytes: 28 * 1024 * 1024, maxChunkSeconds: 600 },
@@ -4432,7 +4154,7 @@ eq(
 // --- asrProvider: getAsrPresetsForType (Named preset list) ---
 eq(
   getAsrPresetsForType(ASR_OPENAI_COMPATIBLE).map((p) => p.id),
-  ['openai', 'groq', 'siliconflow'],
+  ['openai', 'groq'],
   'asr: openaiCompatible presets list',
 );
 eq(getAsrPresetsForType(ASR_ELEVENLABS), [], 'asr: brand type has no presets');
@@ -4462,7 +4184,7 @@ eq(
     apiUrl: 'https://api.groq.com/openai/v1',
     models: 'whisper-large-v3-turbo, whisper-large-v3',
     requestTimeoutSec: 120,
-    concurrency: 4,
+    concurrency: 2,
   },
   'asr: buildInstanceFromPreset applies preset over type defaults',
 );

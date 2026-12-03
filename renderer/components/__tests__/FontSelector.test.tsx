@@ -271,7 +271,7 @@ it('finds a font by its Chinese name, pinyin or initials and remembers the pick'
   const change = jest.fn();
   render(<FontSelector value="Arial" disabled={false} onChange={change} />);
   await openList();
-  for (const query of ['black body', 'heiti', 'htj']) {
+  for (const query of ['\u9ed1\u4f53', 'heiti', 'htj']) {
     fireEvent.change(screen.getByRole('combobox', { name: 'fontSearch' }), {
       target: { value: query },
     });

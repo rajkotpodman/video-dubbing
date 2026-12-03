@@ -90,7 +90,7 @@ require.extensions['.ts'] = (module, filename) =>
 Module._load = function (request, parent, isMain) {
   if (request === 'electron') {
     return {
-      app: { getPath: () => 'C:\\Users\\Zhang San\\AppData\\Roaming\\SmartSub' },
+      app: { getPath: () => 'C:\\Users\\\u5f20\u4e09\\AppData\\Roaming\\SmartSub' },
     };
   }
   if (parent?.filename === runtimeFile) {
@@ -139,16 +139,16 @@ Module._load = function (request, parent, isMain) {
 
 // Verbatim excerpts from a real Windows run (the Chinese username in the path was CI's `Chinese users-test`)
 const WIN_REASON =
-  "D:\\a\\sherpa-onnx\\sherpa-onnx\\sherpa-onnx\\csrc\\silero-vad-model-config.cc:Validate:60 Silero vad model file 'D:\\a\\_temp\\smartsub\\Chinese users-test\\silero_vad.onnx' does not exist";
+  "D:\\a\\sherpa-onnx\\sherpa-onnx\\sherpa-onnx\\csrc\\silero-vad-model-config.cc:Validate:60 Silero vad model file 'D:\\a\\_temp\\smartsub\\\u4e2d\u6587\u7528\u6237-test\\silero_vad.onnx' does not exist";
 const WIN_GENERIC =
   'D:\\a\\sherpa-onnx\\sherpa-onnx\\sherpa-onnx\\c-api\\c-api.cc:SherpaOnnxCreateVoiceActivityDetector:1330 Errors in config';
 const REASON_TEXT =
-  "Silero vad model file 'D:\\a\\_temp\\smartsub\\Chinese users-test\\silero_vad.onnx' does not exist";
+  "Silero vad model file 'D:\\a\\_temp\\smartsub\\\u4e2d\u6587\u7528\u6237-test\\silero_vad.onnx' does not exist";
 
-const CJK_VAD = 'C:\\Users\\Zhang San\\AppData\\Local\\SmartSub\\silero_vad.onnx';
+const CJK_VAD = 'C:\\Users\\\u5f20\u4e09\\AppData\\Local\\SmartSub\\silero_vad.onnx';
 const ASCII_VAD =
   'C:\\ProgramData\\SmartSub\\native-safe\\abc\\silero_vad.onnx';
-const CJK_ASR = 'D:\\model\\sense-voice\\model.onnx';
+const CJK_ASR = 'D:\\\u6a21\u578b\\sense-voice\\model.onnx';
 
 const VAD_PARAMS = {
   vad_threshold: 0.5,
@@ -251,7 +251,7 @@ async function main() {
     host.emit({ type: 'done', id, segments: [], vadSegments: [] });
     const error = await rejection(result);
     assert.ok(
-      error.message.startsWith('Local voice activity detection (VAD) model loading failed'),
+      error.message.startsWith('The local voice activity detection (VAD) model failed to load'),
       error.message,
     );
   });
@@ -438,7 +438,7 @@ async function main() {
           modelType: 'qwen3_asr',
           qwen: {
             convFrontend: 'D:\\models\\qwen\\conv.onnx',
-            encoder: 'D:\\model\\qwen\\encoder.onnx',
+            encoder: 'D:\\\u6a21\u578b\\qwen\\encoder.onnx',
             decoder: 'D:\\models\\qwen\\decoder.onnx',
             tokenizer: 'D:\\models\\qwen\\tokenizer',
           },

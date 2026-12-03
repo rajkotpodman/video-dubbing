@@ -13,10 +13,9 @@ import { assertProviderList } from '../../types/providerPersistence';
  */
 export function getTtsProviders(): TtsProvider[] {
   const stored = store.get('ttsProviders');
-  const edge = stored === undefined ? getTtsProviderType(TTS_EDGE) : undefined;
-  const providers =
-    stored ??
-    (edge
+  if (stored === undefined) {
+    const edge = getTtsProviderType(TTS_EDGE);
+    const providers = edge
       ? [
           buildTtsInstanceFromPreset(
             edge,
@@ -24,10 +23,13 @@ export function getTtsProviders(): TtsProvider[] {
             () => 'tts_edge_default',
           ),
         ]
-      : []);
-  if (stored === undefined) store.set('ttsProviders', providers);
-  assertProviderList(providers);
-  return providers;
+      : [];
+    store.set('ttsProviders', providers);
+    assertProviderList(providers);
+    return providers;
+  }
+  assertProviderList(stored);
+  return stored;
 }
 
 export function setTtsProviders(providers: TtsProvider[]): void {

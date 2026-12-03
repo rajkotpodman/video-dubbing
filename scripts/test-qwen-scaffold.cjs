@@ -149,7 +149,7 @@ async function main() {
   ]);
   assert.deepEqual(mixed.cues, [
     { startMs: 1000, endMs: 2000, text: 'Now' },
-    { startMs: 3000, endMs: 4000, text: 'hello world' },
+    { startMs: 3000, endMs: 4000, text: 'helloworld' },
     { startMs: 5000, endMs: 6000, text: 'language learning' },
     { startMs: 6000, endMs: 7000, text: 'language expression ability' },
     { startMs: 7000, endMs: 8000, text: 'language Chinese' },

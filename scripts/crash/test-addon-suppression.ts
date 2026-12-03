@@ -127,7 +127,7 @@ async function main() {
     assert.ok(zh instanceof WhisperUnavailableError);
     assert.equal(zh.code, 'WHISPER_SUPPRESSED');
     assert.equal(zh.reason, 'isa');
-    assert.match(zh.message, /Cloud dictation/);
+    assert.match(zh.message, /cloud transcription/);
     assert.match(zh.message, /0xC000001D/);
     assert.match(zh.message, /Retry disabled backends/);
 
@@ -162,8 +162,8 @@ async function main() {
       language: 'zh',
       gpuOnly: true,
     });
-    assert.match(zh.message, /only GPU mode/);
-    assert.match(zh.message, /automatic/);
+    assert.match(zh.message, /GPU-only mode/);
+    assert.match(zh.message, /Auto mode/);
   });
 
   await test('All suppressed in auto mode (non-ISA): lists disabled backends and guides to cloud transcription; deduplicates backends with the same name', () => {

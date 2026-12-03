@@ -104,14 +104,14 @@ const f32 = (values) => Float32Array.from(values);
 check('hasNonAscii', () => {
   assert.equal(wavIo.hasNonAscii(''), false);
   assert.equal(wavIo.hasNonAscii('C:\\Users\\bob smith\\a.wav'), false);
-  assert.equal(wavIo.hasNonAscii('C:\\Users\\Zhang San\\a.wav'), true);
+  assert.equal(wavIo.hasNonAscii('C:\\Users\\\u5f20\u4e09\\a.wav'), true);
   assert.equal(wavIo.hasNonAscii('/tmp/José/a.wav'), true);
   assert.equal(wavIo.hasNonAscii('\u007f'), false);
   assert.equal(wavIo.hasNonAscii('\u0080'), true);
 });
 
 check('useJsWavIo: win32 + non-ASCII, or the force switch', () => {
-  const cjk = 'C:\\Users\\Zhang San\\a.wav';
+  const cjk = 'C:\\Users\\\u5f20\u4e09\\a.wav';
   const ascii = 'C:\\Users\\bob\\a.wav';
   assert.equal(wavIo.useJsWavIo(cjk, { platform: 'win32', env: {} }), true);
   assert.equal(wavIo.useJsWavIo(ascii, { platform: 'win32', env: {} }), false);
@@ -356,7 +356,7 @@ const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'smartsub-wav-io-'));
 try {
   const win = { platform: 'win32', env: {} };
   const mac = { platform: 'darwin', env: {} };
-  const cjkDir = path.join(tmpRoot, 'Chinese users-test');
+  const cjkDir = path.join(tmpRoot, '\u4e2d\u6587\u7528\u6237-test');
   fs.mkdirSync(cjkDir, { recursive: true });
 
   check(
@@ -402,7 +402,7 @@ try {
 
   check('readWave: non-Windows + CJK path -> native', () => {
     const sherpa = fakeSherpa();
-    wavIo.readWave(sherpa, '/Users/Zhang San/a.wav', false, mac);
+    wavIo.readWave(sherpa, '/Users/\u5f20\u4e09/a.wav', false, mac);
     assert.equal(sherpa.calls.length, 1);
   });
 

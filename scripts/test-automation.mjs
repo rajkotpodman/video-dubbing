@@ -270,7 +270,7 @@ try {
   });
   assert.equal(
     JSON.parse(fs.readFileSync(path.join(profile, 'config.json'), 'utf8'))
-      .ttsProviders[0].apiKey,
+      .ttsProviders.find((p) => p.id === 'edge-test')?.apiKey,
     'secret-never-echo',
   );
   evidence.push('write-only secrets and credential-preserving patches');

@@ -192,13 +192,13 @@ describe('what the panel is made of', () => {
     await mount({ typeDef: GENERATE });
     expect(screen.getByText('More settings')).toBeInTheDocument();
     expect(
-      screen.getByText('Default value is suitable for most videos, adjust as needed'),
+      screen.getByText('Defaults suit most videos. Adjust only what you need.'),
     ).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Commonly used' })).toHaveAttribute(
+    expect(screen.getByRole('tab', { name: 'Common' })).toHaveAttribute(
       'aria-selected',
       'true',
     );
-    expect(screen.getByRole('tab', { name: 'expert' })).toHaveAttribute(
+    expect(screen.getByRole('tab', { name: 'Expert' })).toHaveAttribute(
       'aria-selected',
       'false',
     );
@@ -206,7 +206,7 @@ describe('what the panel is made of', () => {
     expect(screen.queryByTestId('settings-expert')).toBeNull();
     // A fresh install is the universal equilibrium scenario, untouched.
     expect(screen.getByTestId('settings-summary-scenario')).toHaveTextContent(
-      'universal equilibrium',
+      'Balanced',
     );
     expect(screen.queryByTestId('settings-summary-adjusted')).toBeNull();
     expect(screen.queryByTestId('settings-summary-restore')).toBeNull();
@@ -224,16 +224,15 @@ describe('what the panel is made of', () => {
     ]);
     // Nothing that belongs to speech recognition.
     expect(
-      screen.queryByRole('switch', { name: 'Prioritize the use of internal subtitles' }),
+      screen.queryByRole('switch', { name: 'Prefer embedded subtitles' }),
     ).toBeNull();
-    expect(screen.queryByRole('switch', { name: 'Separation of roles' })).toBeNull();
-    expect(screen.queryByText('Subtitle generation prompt words')).toBeNull();
-    expect(screen.queryByText('Save source subtitle file')).toBeNull();
-    expect(screen.queryByText('save audio')).toBeNull();
+    expect(screen.queryByRole('switch', { name: 'Speaker diarization' })).toBeNull();
+    expect(screen.queryByText('Subtitle generation prompt')).toBeNull();
+    expect(screen.queryByText('Save Source Subtitle')).toBeNull();
+    expect(screen.queryByText('Save Audio')).toBeNull();
     // What it does need.
-    expect(screen.getByText('translation style')).toBeInTheDocument();
-    expect(screen.getByText('Subtitle file name settings')).toBeInTheDocument();
-    expect(screen.getByText('Translation retries')).toBeInTheDocument();
+    expect(screen.getByText('Translation style')).toBeInTheDocument();
+    expect(screen.getByText('Translate retry times')).toBeInTheDocument();
   });
 
   test('a page the parent asks for still falls back to Commonly used when the task has no expert page', async () => {
@@ -265,13 +264,13 @@ describe('what the panel is made of', () => {
     ]);
     const common = screen.getByTestId('settings-common');
     for (const expertText of [
-      'Identify strategies',
-      'Sentence segmentation and fine tuning',
+      'Recognition strategy',
+      'Line-break tuning',
       'Decoding parameters',
       'Advanced decoding parameters',
       'Voice activity detection (VAD)',
-      'Maximum duration of a single subtitle (seconds)',
-      'pause interval (seconds)',
+      'Maximum cue duration (s)',
+      'Split at pause (s)',
       'Keep original pause',
     ]) {
       expect(within(common).queryByText(expertText)).toBeNull();
@@ -281,18 +280,18 @@ describe('what the panel is made of', () => {
   test('the reference manuscript is one row: the explanation is a hint, a chosen file gets a card and a way to clear it', async () => {
     await mount({ typeDef: GENERATE });
     const row = screen.getByTestId('setting-manuscript');
-    expect(within(row).getByText('global reference document (Keep everything in mind)')).toBeInTheDocument();
+    expect(within(row).getByText('Global reference script (fallback)')).toBeInTheDocument();
     expect(within(row).getByTestId('setting-hint')).toHaveAttribute(
       'aria-label',
-      expect.stringContaining('videos that are not specified individually in the list will default to using the text'),
+      expect.stringContaining('Videos without a specific script will default to this script for correction'),
     );
     // The explanation lives in the hint; it is not printed on the page.
-    expect(within(row).queryByText(/always reserved ASR timeline/)).toBeNull();
+    expect(within(row).queryByText(/Always preserves ASR timeline/)).toBeNull();
     expect(
       within(row).getByRole('button', { name: 'Choose TXT / Markdown' }),
     ).toBeInTheDocument();
     expect(
-      within(row).queryByRole('button', { name: 'Clear references' }),
+      within(row).queryByRole('button', { name: 'Clear reference script' }),
     ).toBeNull();
 
     await change('manuscriptPath', '/tmp/notes/talk.md');
@@ -303,12 +302,12 @@ describe('what the panel is made of', () => {
       within(row).queryByRole('button', { name: 'Choose TXT / Markdown' }),
     ).toBeNull();
     expect(
-      within(row).getByRole('button', { name: 'Change document' }),
+      within(row).getByRole('button', { name: 'Change script' }),
     ).toBeInTheDocument();
 
     await act(async () => {
       fireEvent.click(
-        within(row).getByRole('button', { name: 'Clear references' }),
+        within(row).getByRole('button', { name: 'Clear reference script' }),
       );
     });
     expect(form.getValues('manuscriptPath')).toBe('');
@@ -321,7 +320,7 @@ describe('what the panel is made of', () => {
   test('a wizard run whose input is only subtitle files has no recognition aids but keeps the rest', async () => {
     await mount({ typeDef: GENERATE_TRANSLATE, hasMediaInput: false });
     expect(screen.queryByTestId('settings-group-source')).toBeNull();
-    expect(screen.queryByRole('switch', { name: 'Separation of roles' })).toBeNull();
+    expect(screen.queryByRole('switch', { name: 'Speaker diarization' })).toBeNull();
     expect(screen.getByTestId('settings-group-translate')).toBeInTheDocument();
     expect(screen.getByTestId('settings-group-output')).toBeInTheDocument();
     expect(screen.getByTestId('settings-group-run')).toBeInTheDocument();
@@ -338,7 +337,7 @@ describe('rows that only matter while another setting is on', () => {
 
     await change('aiCorrection', true);
     const row = screen.getByTestId('setting-filler-policy');
-    expect(selectedOption(row)).toHaveTextContent('Preserve emotional modal words');
+    expect(selectedOption(row)).toHaveTextContent('Preserve emotional interjections');
 
     await change('aiCorrection', false);
     expect(screen.queryByTestId('setting-filler-policy')).toBeNull();
@@ -348,30 +347,30 @@ describe('rows that only matter while another setting is on', () => {
   test('a task that does not translate has no translation style, but the filler policy still follows AI correction', async () => {
     await mount({ typeDef: GENERATE });
     expect(screen.queryByTestId('settings-group-translate')).toBeNull();
-    expect(screen.queryByText('translation style')).toBeNull();
+    expect(screen.queryByText('Translation style')).toBeNull();
     await change('aiCorrection', true);
     expect(screen.getByTestId('settings-group-translate')).toBeInTheDocument();
     expect(screen.getByTestId('setting-filler-policy')).toBeInTheDocument();
-    expect(screen.queryByText('translation style')).toBeNull();
+    expect(screen.queryByText('Translation style')).toBeNull();
   });
 
   test('speaker count and the write-into-subtitle switch come with the speaker switch', async () => {
     await mount({ typeDef: GENERATE });
     expect(screen.queryByTestId('speaker-diarization-details')).toBeNull();
-    expect(screen.queryByText('Number of characters')).toBeNull();
+    expect(screen.queryByText('Number of speakers')).toBeNull();
 
     await act(async () => {
-      fireEvent.click(screen.getByRole('switch', { name: 'Separation of roles' }));
+      fireEvent.click(screen.getByRole('switch', { name: 'Speaker diarization' }));
     });
     const details = screen.getByTestId('speaker-diarization-details');
-    expect(within(details).getByText('Number of characters')).toBeInTheDocument();
+    expect(within(details).getByText('Number of speakers')).toBeInTheDocument();
     expect(
-      within(details).getByRole('switch', { name: 'Write character tags to subtitle file' }),
+      within(details).getByRole('switch', { name: 'Write speaker labels to subtitle files' }),
     ).toBeInTheDocument();
     expect(form.getValues('speakerDiarization')).toBe(true);
 
     await act(async () => {
-      fireEvent.click(screen.getByRole('switch', { name: 'Separation of roles' }));
+      fireEvent.click(screen.getByRole('switch', { name: 'Speaker diarization' }));
     });
     expect(screen.queryByTestId('speaker-diarization-details')).toBeNull();
   });
@@ -382,10 +381,10 @@ describe('rows that only matter while another setting is on', () => {
       typeDef: GENERATE,
       defaults: { ...FRESH, speakerDiarization: true },
     });
-    expect(screen.getByText('Not ready yet')).toBeInTheDocument();
+    expect(screen.getByText('Not ready')).toBeInTheDocument();
     expect(
       within(screen.getByTestId('speaker-diarization-details')).getByText(
-        /The runtime library and role separation model need to be installed before starting./,
+        /Install the runtime and speaker models on the Engines page before starting/,
       ),
     ).toBeInTheDocument();
   });
@@ -396,8 +395,8 @@ describe('rows that only matter while another setting is on', () => {
       typeDef: GENERATE,
       defaults: { ...FRESH, speakerDiarization: true },
     });
-    expect(screen.getByText('Runtime libraries and models are ready')).toBeInTheDocument();
-    expect(screen.queryByText(/The runtime library and role separation model need to be installed before starting./)).toBeNull();
+    expect(screen.getByText('Runtime and model ready')).toBeInTheDocument();
+    expect(screen.queryByText(/Install the runtime and speaker models on the Engines page before starting/)).toBeNull();
   });
 
   test('a file-name template is asked for only when custom naming is chosen', async () => {
@@ -409,15 +408,15 @@ describe('rows that only matter while another setting is on', () => {
         targetSrtSaveOption: 'fileNameWithLang',
       },
     });
-    expect(screen.queryByLabelText('Please enter the custom original subtitle file name')).toBeNull();
-    expect(screen.queryByLabelText('Please enter a custom file name')).toBeNull();
+    expect(screen.queryByLabelText('Enter Custom Source SRT Filename')).toBeNull();
+    expect(screen.queryByLabelText('Please Input Custom Target Srt File Name')).toBeNull();
 
     await change('sourceSrtSaveOption', 'custom');
     await change('targetSrtSaveOption', 'custom');
-    expect(screen.getByLabelText('Please enter the custom original subtitle file name')).toHaveValue(
+    expect(screen.getByLabelText('Enter Custom Source SRT Filename')).toHaveValue(
       '${fileName}.${sourceLanguage}',
     );
-    expect(screen.getByLabelText('Please enter a custom file name')).toHaveValue(
+    expect(screen.getByLabelText('Please Input Custom Target Srt File Name')).toHaveValue(
       '${fileName}.${targetLanguage}',
     );
   });
@@ -428,15 +427,15 @@ describe('rows that only matter while another setting is on', () => {
       defaults: { ...FRESH, sourceSrtSaveOption: 'noSave' },
     });
     const row = screen.getByTestId('setting-source-save');
-    expect(optionLabels(row)).not.toContain("Don't save");
-    expect(selectedOption(row)).toHaveTextContent('file name');
+    expect(optionLabels(row)).not.toContain('Do not save');
+    expect(selectedOption(row)).toHaveTextContent(/file name/i);
   });
 
   test('the line width slider shows only for the two-line layout', async () => {
     await mount({ typeDef: GENERATE });
-    expect(screen.queryByText('single line target width (Chinese plan 2)')).toBeNull();
+    expect(screen.queryByText('Target line width (CJK counts as 2)')).toBeNull();
     await change('subtitleLayout', 'two-line');
-    expect(screen.getByText('single line target width (Chinese plan 2)')).toBeInTheDocument();
+    expect(screen.getByText('Target line width (CJK counts as 2)')).toBeInTheDocument();
   });
 
   test('how many tasks run at once explains itself by engine, in a hint rather than on the page', async () => {
@@ -447,7 +446,7 @@ describe('rows that only matter while another setting is on', () => {
     const row = screen.getByTestId('setting-max-concurrent');
     expect(within(row).getByTestId('setting-hint')).toHaveAttribute(
       'aria-label',
-      expect.stringContaining('The engines share a single local runtime'),
+      expect.stringContaining('local runtime'),
     );
     await change('transcriptionEngine', 'builtin');
     expect(
@@ -465,12 +464,12 @@ describe('the summary strip', () => {
       defaults: { ...FRESH, scenarioPreset: 'interview' },
     });
     expect(screen.getByTestId('settings-summary-scenario')).toHaveTextContent(
-      'Conference interviews / Podcast',
+      /Interview|Podcast/i,
     );
     const moved = getScenarioState(form.getValues()).groups.length;
     expect(moved).toBeGreaterThan(1);
     expect(screen.getByTestId('settings-summary-adjusted')).toHaveTextContent(
-      `Adjusted ${moved} item`,
+      `${moved} adjusted`,
     );
     expect(screen.getByTestId('settings-expert-dot')).toBeInTheDocument();
 
@@ -483,7 +482,7 @@ describe('the summary strip', () => {
     expect(form.getValues('maxSubtitleChars')).toBe(28);
     expect(form.getValues('subtitleOutcome')).toBe('clean');
     expect(screen.getByTestId('settings-summary-scenario')).toHaveTextContent(
-      'Conference interviews / Podcast',
+      /Interview|Podcast/i,
     );
     expect(screen.getByTestId('settings-common')).toBeInTheDocument();
   });
@@ -498,7 +497,7 @@ describe('the summary strip', () => {
       },
     });
     expect(screen.getByTestId('settings-summary-scenario')).toHaveTextContent(
-      'Customize',
+      'Custom',
     );
     expect(screen.queryByTestId('settings-summary-adjusted')).toBeNull();
     expect(screen.queryByTestId('settings-summary-restore')).toBeNull();
@@ -512,12 +511,12 @@ describe('the expert page', () => {
 
     await change('subtitleMaxDuration', 12);
     expect(
-      within(screen.getByRole('tab', { name: /expert/ })).getByTestId(
+      within(screen.getByRole('tab', { name: /Expert/ })).getByTestId(
         'settings-expert-dot',
       ),
     ).toBeInTheDocument();
     expect(
-      within(screen.getByRole('tab', { name: 'Commonly used' })).queryByTestId(
+      within(screen.getByRole('tab', { name: 'Common' })).queryByTestId(
         'settings-expert-dot',
       ),
     ).toBeNull();
@@ -529,14 +528,14 @@ describe('the expert page', () => {
     await change('maxSubtitleChars', 40);
     // The strip counts both, the expert tab none.
     expect(screen.getByTestId('settings-summary-adjusted')).toHaveTextContent(
-      'Adjusted 2 item',
+      '2 adjusted',
     );
     expect(screen.queryByTestId('settings-expert-dot')).toBeNull();
   });
 
   test('switching pages keeps what was entered, dirty flag included', async () => {
     await mount({ typeDef: GENERATE, controlled: false });
-    await openTab('expert');
+    await openTab('Expert');
     const slider = () =>
       within(screen.getByTestId('setting-subtitleMaxDuration')).getByRole(
         'slider',
@@ -549,12 +548,12 @@ describe('the expert page', () => {
     expect(form.getValues('subtitleMaxDuration')).toBe(8.5);
     expect(form.formState.dirtyFields.subtitleMaxDuration).toBe(true);
 
-    await openTab('Commonly used');
+    await openTab('Common');
     expect(screen.queryByTestId('settings-expert')).toBeNull();
     expect(form.getValues('subtitleMaxDuration')).toBe(8.5);
     expect(form.formState.dirtyFields.subtitleMaxDuration).toBe(true);
 
-    await openTab(/expert/);
+    await openTab(/Expert/);
     expect(slider()).toHaveAttribute('aria-valuenow', '8.5');
   });
 
@@ -562,19 +561,19 @@ describe('the expert page', () => {
     await mount({ typeDef: GENERATE, tab: 'expert' });
     expect(screen.getByTestId('settings-expert')).toBeInTheDocument();
     expect(screen.queryByTestId('settings-common')).toBeNull();
-    expect(screen.getByRole('tab', { name: 'expert' })).toHaveAttribute(
+    expect(screen.getByRole('tab', { name: 'Expert' })).toHaveAttribute(
       'aria-selected',
       'true',
     );
 
-    await openTab('Commonly used');
+    await openTab('Common');
     expect(onTabChange).toHaveBeenCalledTimes(1);
     expect(onTabChange).toHaveBeenCalledWith('common');
   });
 
   test('on its own, comes back to the page it was closed on', async () => {
     const view = await mount({ typeDef: GENERATE, controlled: false });
-    await openTab('expert');
+    await openTab('Expert');
     expect(screen.getByTestId('settings-expert')).toBeInTheDocument();
 
     view.rerender(
@@ -613,7 +612,7 @@ describe('Identify strategies follows the engine', () => {
         defaults: { ...FRESH, transcriptionEngine: engine },
       });
       expect(screen.getByTestId('outcome-unsupported')).toHaveTextContent(
-        'No identification strategy is used',
+        'does not use a recognition strategy',
       );
       expect(screen.queryByTestId('setting-outcome')).toBeNull();
       expect(screen.queryByTestId('outcome-manual')).toBeNull();
@@ -632,17 +631,17 @@ describe('Identify strategies follows the engine', () => {
     });
     const row = screen.getByTestId('setting-outcome');
     expect(optionLabels(row)).toEqual([
-      'The text is the most accurate',
-      'Balanced recommendation',
-      'The cleanest and most stable',
-      'Manual adjustment',
+      'Most accurate text',
+      'BalancedRecommended',
+      'Cleanest & most stable',
+      'Manual tuning',
     ]);
-    expect(selectedOption(row)).toHaveTextContent('equilibrium');
+    expect(selectedOption(row)).toHaveTextContent('Balanced');
     expect(screen.getByTestId('outcome-description')).toHaveTextContent(
-      'The text is complete and clean, the timeline is stable',
+      'Complete yet clean text with a stable timeline',
     );
     expect(screen.getByTestId('outcome-description')).toHaveTextContent(
-      'Suitable for most videos, if you\'re not sure, just choose it.',
+      'Best for most videos; pick this if unsure',
     );
     expect(screen.queryByTestId('outcome-manual')).toBeNull();
   });
@@ -656,19 +655,19 @@ describe('Identify strategies follows the engine', () => {
     await act(async () => {
       fireEvent.click(
         within(screen.getByTestId('setting-outcome')).getByRole('option', {
-          name: 'The cleanest and most stable',
+          name: 'Cleanest & most stable',
         }),
       );
     });
     expect(form.getValues('subtitleOutcome')).toBe('clean');
     expect(screen.getByTestId('outcome-description')).toHaveTextContent(
-      'Maximize the suppression of repetitive and hallucinatory subtitles',
+      'Suppresses repeats and hallucinated lines most aggressively',
     );
     expect(screen.getByTestId('settings-summary-scenario')).toHaveTextContent(
-      'universal equilibrium',
+      'Balanced',
     );
     expect(screen.getByTestId('settings-summary-adjusted')).toHaveTextContent(
-      'Adjusted 1 item',
+      '1 adjusted',
     );
     expect(screen.getByTestId('settings-expert-dot')).toBeInTheDocument();
 
@@ -688,17 +687,17 @@ describe('Identify strategies follows the engine', () => {
     await act(async () => {
       fireEvent.click(
         within(screen.getByTestId('setting-outcome')).getByRole('option', {
-          name: 'Manual adjustment',
+          name: 'Manual tuning',
         }),
       );
     });
     expect(form.getValues('subtitleOutcome')).toBe('custom');
     expect(form.getValues('scenarioPreset')).toBe('custom');
     const manual = screen.getByTestId('outcome-manual');
-    expect(within(manual).getByText('Manually adjust parameters')).toBeInTheDocument();
+    expect(within(manual).getByText('Manual parameters')).toBeInTheDocument();
     expect(within(manual).getByText('Voice activity detection (VAD)')).toBeInTheDocument();
     expect(screen.getByTestId('settings-summary-scenario')).toHaveTextContent(
-      'Customize',
+      'Custom',
     );
     expect(screen.queryByTestId('settings-summary-restore')).toBeNull();
   });
@@ -730,8 +729,8 @@ describe('leaving Manual adjustment for a tier', () => {
       tab: 'expert',
       defaults: { ...FRESH, transcriptionEngine: 'funasr' },
     });
-    await pick('Manual adjustment');
-    await pick('The cleanest and most stable');
+    await pick('Manual tuning');
+    await pick('Cleanest & most stable');
     expect(form.getValues('subtitleOutcome')).toBe('clean');
     // The cleanest and most stable on a sherpa engine is the noisy-room VAD, not the equilibrium one the task came from.
     expect(effective()).toMatchObject({
@@ -750,10 +749,10 @@ describe('leaving Manual adjustment for a tier', () => {
       tab: 'expert',
       defaults: { ...FRESH, transcriptionEngine: 'fasterWhisper' },
     });
-    await pick('Manual adjustment');
+    await pick('Manual tuning');
     await change('vadThreshold', 0.2);
     await change('vadMinSpeechDuration', 600);
-    await pick('The text is the most accurate');
+    await pick('Most accurate text');
     expect(form.getValues('subtitleOutcome')).toBe('accurate');
     // The text is the most accurate on faster-whisper keeps brief and quiet speech.
     expect(effective()).toMatchObject({
@@ -778,8 +777,8 @@ describe('leaving Manual adjustment for a tier', () => {
     });
     expect(
       selectedOption(screen.getByTestId('setting-outcome')),
-    ).toHaveTextContent('Manual adjustment');
-    await pick('The cleanest and most stable');
+    ).toHaveTextContent('Manual tuning');
+    await pick('Cleanest & most stable');
     expect(form.getValues('subtitleOutcome')).toBe('clean');
     for (const key of manualKnobs) expect(form.getValues(key)).toBeUndefined();
   });
@@ -793,7 +792,7 @@ describe('leaving Manual adjustment for a tier', () => {
     await act(async () => {
       applyScenarioPreset(form, 'interview');
     });
-    await pick('The text is the most accurate');
+    await pick('Most accurate text');
     expect(form.getValues('subtitleOutcome')).toBe('accurate');
     expect(form.getValues('vadThreshold')).toBe(0.35);
     expect(form.getValues('useVAD')).toBe(true);

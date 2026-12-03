@@ -57,23 +57,23 @@ it('advances waiting time without manufacturing processing progress', () => {
   const { rerender } = render(<TaskActivityDetails activity={activity()} />);
   act(() => jest.advanceTimersByTime(65_000));
   expect(screen.getByTestId('task-activity')).toHaveTextContent(
-    'Processed 0/24 batch',
+    'Processed 0/24 batches',
   );
   expect(screen.getByTestId('task-activity')).toHaveTextContent(
-    'The request has not returned yet',
+    'This request has not returned',
   );
-  expect(screen.getByRole('status')).toHaveTextContent('AI sentence break');
+  expect(screen.getByRole('status')).toHaveTextContent('AI segmentation');
   rerender(
     <TaskActivityDetails
       activity={activity({ phase: 'saving', completed: 24, units: [] })}
     />,
   );
   expect(screen.getByRole('status')).toHaveTextContent('Saving subtitles');
-  expect(screen.queryByText('Processed 24/24 batch')).not.toBeInTheDocument();
+  expect(screen.queryByText('Processed 24/24 batches')).not.toBeInTheDocument();
   rerender(
     <TaskActivityDetails activity={activity({ status: 'done', units: [] })} />,
   );
-  expect(screen.getByTestId('task-activity')).toHaveTextContent('Processing completed');
+  expect(screen.getByTestId('task-activity')).toHaveTextContent('Completed');
   expect(jest.getTimerCount()).toBe(0);
 });
 
@@ -86,7 +86,7 @@ it('preserves a truthful fallback/save failure summary without a live clock', ()
     },
   });
   const { rerender } = render(<TaskActivityDetails activity={snapshot} />);
-  expect(screen.getByText(/22 batch use AI result, 2 Batch usage rule segmentation/)).toBeVisible();
+  expect(screen.getByText(/22 AI batches, 2 rule-based batches/)).toBeVisible();
   expect(jest.getTimerCount()).toBe(0);
   rerender(
     <TaskActivityDetails
@@ -96,8 +96,8 @@ it('preserves a truthful fallback/save failure summary without a live clock', ()
       }}
     />,
   );
-  expect(screen.getByText(/Optimization results not saved, Input subtitles reserved./)).toBeVisible();
-  expect(screen.queryByText(/22 batch use/)).not.toBeInTheDocument();
+  expect(screen.getByText(/Optimized result was not saved; input subtitles retained\./)).toBeVisible();
+  expect(screen.queryByText(/22 AI batches/)).not.toBeInTheDocument();
 });
 
 it('throttles numbers, immediately sends stage changes, and rejects closed stage callbacks', () => {
@@ -277,8 +277,8 @@ it('keeps one fixed status slot through ordinary stages, gates and terminal stat
     />,
   );
   expect(screen.getByTestId('task-activity')).toBe(slot);
-  fireEvent.click(screen.getByRole('button', { name: 'View processing details' }));
-  expect(screen.getByRole('dialog')).toHaveTextContent('No. 1 batch');
+  fireEvent.click(screen.getByRole('button', { name: 'Processing details' }));
+  expect(screen.getByRole('dialog')).toHaveTextContent('Batch 1');
   expect(slot).not.toContainElement(screen.getByRole('dialog'));
   rerender(
     <TaskActivityDetails
@@ -289,7 +289,7 @@ it('keeps one fixed status slot through ordinary stages, gates and terminal stat
     />,
   );
   expect(screen.getByRole('status')).toHaveTextContent('Translating');
-  expect(slot).not.toHaveTextContent('AI sentence break');
+  expect(slot).not.toHaveTextContent('AI segmentation');
   // Radix focus management schedules a one-shot callback when opening.
   act(() => jest.advanceTimersByTime(1000));
   expect(jest.getTimerCount()).toBe(0);
@@ -370,11 +370,11 @@ it('shows translation receipt, saving, retries and seconds without reanimating t
     />,
   );
   const message = screen.getByTestId('task-activity-message');
-  expect(message).toHaveTextContent('returned 2/4 batch · has been written 1 batch');
-  expect(message).toHaveTextContent('No. 1/2 retries · wait 4 seconds');
+  expect(message).toHaveTextContent('Received 2/4 batches · Saved 1 batches');
+  expect(message).toHaveTextContent('Request failed; retry 1/2 · Request starts in 4s');
   act(() => jest.advanceTimersByTime(2000));
   expect(screen.getByTestId('task-activity-message')).toBe(message);
-  expect(message).toHaveTextContent('wait 2 seconds');
+  expect(message).toHaveTextContent('Request starts in 2s');
 });
 
 it('lets a list place the fixed status slot without recreating it', () => {
