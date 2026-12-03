@@ -800,7 +800,10 @@ function run(): void {
     'authError: members-only hit',
   );
   ok(isLikelyAuthError('Need to log in to watch'), 'authError: Chinese requires login');
-  ok(isLikelyAuthError('Exclusive clarity for big members'), 'authError: Big member hit');
+  ok(
+    isLikelyAuthError('\u5927\u4f1a\u5458\u4e13\u4eab\u6e05\u6670\u5ea6'),
+    'authError: Big member hit',
+  );
   ok(
     !isLikelyAuthError('HTTP Error 404: Not Found'),
     'authError: 404 Not considered authentication',
