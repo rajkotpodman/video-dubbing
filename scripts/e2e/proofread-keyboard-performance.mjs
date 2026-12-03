@@ -209,7 +209,7 @@ try {
         ],
       });
       if (!task?.success) throw new Error(JSON.stringify(task));
-      await window.next.router.push(`/zh/proofread/?workItem=${task.data.id}`);
+      await window.next.router.push(`/en/proofread/?workItem=${task.data.id}`);
     },
     { source, target, media, roles, complex },
   );

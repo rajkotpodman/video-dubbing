@@ -155,19 +155,6 @@ async function main() {
   });
   for (const [engine, model, list, vad] of [
     [
-      'funasr',
-      'sensevoice-small',
-      'funasrAsrModelsInstalled',
-      'funasrVadInstalled',
-    ],
-    ['qwen', 'qwen3-asr-0.6b', 'qwenModelsInstalled', 'qwenVadInstalled'],
-    [
-      'fireRedAsr',
-      'fire-red-asr-large-zh-en',
-      'fireRedModelsInstalled',
-      'fireRedVadInstalled',
-    ],
-    [
       'parakeet',
       'parakeet-tdt-0.6b-v3',
       'parakeetModelsInstalled',

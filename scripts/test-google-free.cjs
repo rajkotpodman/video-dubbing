@@ -253,7 +253,7 @@ test('the byte budget includes client, sl and tl and is inclusive', () => {
 });
 
 test('an oversize line goes out alone and is not split', () => {
-  const big = 'in'.repeat(780); // 780 * 9 = 7,020 encoded bytes
+  const big = '\u7684'.repeat(780); // 780 * 9 = 7,020 encoded bytes
   assert(queryOf([big]).length > 7000);
   const chunks = protocol.planChromeChunks(
     ['Short one.', 'Short two.', big, 'Short three.'],

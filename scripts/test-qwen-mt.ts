@@ -107,7 +107,7 @@ async function run(): Promise<void> {
       'en',
       {
         glossaryEntries: [
-          glossaryEntry('Wonderful curtain', 'SmartSub'),
+          glossaryEntry('Miaomu', 'SmartSub'),
           glossaryEntry('miss', 'unused'),
         ],
       },
@@ -125,7 +125,7 @@ async function run(): Promise<void> {
       {
         source_lang: 'Chinese',
         target_lang: 'English',
-        terms: [{ source: 'Wonderful curtain', target: 'SmartSub' }],
+        terms: [{ source: 'Miaomu', target: 'SmartSub' }],
       },
       'Only native terms hit by the current subtitle are delivered',
     );

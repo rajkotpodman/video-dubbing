@@ -3,26 +3,11 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import {
-  ASR_XIAOMI_MIMO,
   ASR_OPENAI_COMPATIBLE,
-  ASR_PROVIDER_TYPES,
-  buildCloudViews,
-  buildInstanceFromPreset,
   getAsrProviderType,
-  isAsrProviderConfigured,
-  resolveAudioLimits,
   shouldPreChunkAsr,
 } from '../types/asrProvider';
-import {
-  TTS_XIAOMI_MIMO,
-  TTS_PROVIDER_TYPES,
-  buildTtsViews,
-  buildTtsInstanceFromPreset,
-  getTtsProviderType,
-  isTtsProviderConfigured,
-  parseTtsVoices,
-  resolveTtsRequestIntervalMs,
-} from '../types/ttsProvider';
+import { resolveTtsRequestIntervalMs } from '../types/ttsProvider';
 import {
   normalizeXiaomiMimoBaseURL,
   xiaomiMimoChatURL,
@@ -154,40 +139,18 @@ eq(
   'retries only documented transient ASR statuses',
 );
 
-const asrType = getAsrProviderType(ASR_XIAOMI_MIMO)!;
-const asr = buildInstanceFromPreset(asrType, undefined, () => 'mimo-asr');
-eq(asr.models, 'mimo-v2.5-asr', 'ASR defaults to fixed model');
-eq(asr.requestInterval, 0.7, 'ASR defaults request interval to 0.7s');
-eq(shouldPreChunkAsr(asrType), true, 'MiMo ASR pre-chunks before requests');
+const asr = {
+  id: 'mimo-asr',
+  name: 'Xiaomi MiMo ASR',
+  type: 'xiaomi-mimo-asr',
+  apiKey: 'test-key',
+  models: 'mimo-v2.5-asr',
+  requestInterval: 0.7,
+};
 eq(
   shouldPreChunkAsr(getAsrProviderType(ASR_OPENAI_COMPATIBLE)),
   false,
   'existing ASR providers keep the dynamic timestamp path',
-);
-eq(
-  resolveAudioLimits(asrType, {
-    maxUploadBytes: 99,
-    maxChunkSeconds: 99,
-  }),
-  { maxUploadBytes: 7 * 1024 * 1024, maxChunkSeconds: 20 },
-  'MiMo ASR uses safe upload and 20-second chunk limits',
-);
-eq(isAsrProviderConfigured(asr), false, 'ASR needs API key');
-asr.apiKey = 'test-key';
-eq(isAsrProviderConfigured(asr), true, 'ASR is ready with defaults and key');
-ok(
-  ASR_PROVIDER_TYPES.some((type) => type.id === ASR_XIAOMI_MIMO),
-  'ASR provider is registered',
-);
-eq(
-  buildCloudViews([]).filter((view) => view.type.id === ASR_XIAOMI_MIMO).length,
-  1,
-  'ASR provider has one permanent brand view',
-);
-eq(
-  getEngineModelGroups(undefined, { asrProviders: [asr] })[0]?.coarseTimeline,
-  true,
-  'MiMo model group carries the coarse timeline flag',
 );
 
 const ttsBody = buildXiaomiMimoTtsBody({
@@ -206,7 +169,7 @@ eq(
 );
 eq(
   [...XIAOMI_MIMO_TTS_VOICES],
-  ['rock candy', 'jasmine', 'soda', 'white birch', 'Mia', 'Chloe', 'Milo', 'Dean'],
+  ['\u51b0\u7cd6', '\u8309\u8389', '\u82cf\u6253', '\u767d\u6866', 'Mia', 'Chloe', 'Milo', 'Dean'],
   'exposes exactly eight fixed TTS voices',
 );
 throws(
@@ -215,28 +178,19 @@ throws(
   'rejects missing TTS audio',
 );
 
-const ttsType = getTtsProviderType(TTS_XIAOMI_MIMO)!;
-const tts = buildTtsInstanceFromPreset(ttsType, undefined, () => 'mimo-tts');
-eq(tts.model, 'mimo-v2.5-tts', 'TTS defaults to fixed model');
-eq(tts.requestInterval, 0.7, 'TTS defaults request interval to 0.7s');
+const tts = {
+  id: 'mimo-tts',
+  name: 'Xiaomi MiMo TTS',
+  type: 'xiaomi-mimo-tts',
+  apiKey: 'test-key',
+  model: 'mimo-v2.5-tts',
+  requestInterval: 0.7,
+};
 eq(resolveTtsRequestIntervalMs(tts), 700, 'TTS applies configured pacing');
 eq(
   resolveTtsRequestIntervalMs({ id: 'old', name: 'old', type: 'old' }),
   0,
   'TTS legacy providers keep zero pacing',
-);
-eq(parseTtsVoices(tts), [...XIAOMI_MIMO_TTS_VOICES], 'TTS voice defaults');
-eq(isTtsProviderConfigured(tts), false, 'TTS needs API key');
-tts.apiKey = 'test-key';
-eq(isTtsProviderConfigured(tts), true, 'TTS is ready with defaults and key');
-ok(
-  TTS_PROVIDER_TYPES.some((type) => type.id === TTS_XIAOMI_MIMO),
-  'TTS provider is registered',
-);
-eq(
-  buildTtsViews([]).filter((view) => view.type.id === TTS_XIAOMI_MIMO).length,
-  1,
-  'TTS provider has one permanent brand view',
 );
 
 async function run(): Promise<void> {

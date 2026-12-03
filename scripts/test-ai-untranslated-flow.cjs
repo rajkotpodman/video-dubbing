@@ -96,16 +96,16 @@ function ok(value, name) {
 }
 
 const issue283Source = [
-  'I didn't even bother to pay him any attention.',
-  'keep running forward',
-  'Husband',
-  'What did you say to him?',
-  'Look what he has done',
-  'There are so many lying on the ground',
-  'Many, many people',
-  'We need to call the police and arrest him.',
-  'shut up',
-  'Follow up quickly',
+  '\u6211\u90fd\u61d2\u5f97\u7406\u4ed6',
+  '\u7ee7\u7eed\u5f80\u524d\u8dd1',
+  '\u8001\u516c',
+  '\u4f60\u5bf9\u4ed6\u8bf4\u4e86\u4ec0\u4e48',
+  '\u770b\u770b\u4ed6\u5e72\u4e86\u4ec0\u4e48',
+  '\u5730\u4e0a\u8eba\u7740\u90a3\u4e48\u591a\u4eba',
+  '\u5f88\u591a\u5f88\u591a\u4eba',
+  '\u6211\u4eec\u5f97\u62a5\u8b66\u6293\u4ed6',
+  '\u95ed\u5634',
+  '\u5feb\u8ddf\u4e0a',
 ];
 
 const issue283Translations = {
@@ -219,7 +219,9 @@ async function testIssue283FullRepairFlow() {
     'targeted repairs replace all ten copied outputs',
   );
   ok(
-    capturedLogs.some((entry) => entry.message.includes('Retry the entire batch')),
+    capturedLogs.some((entry) =>
+      entry.message.includes('retrying entire batch once'),
+    ),
     'real batch loop records the whole-batch retry',
   );
 }
@@ -324,9 +326,9 @@ async function testPromotedExactCopyFallsBackToOriginal() {
     'OpenAI',
   ]);
   const repairedTranslations = {
-    1: 'please keep moving forward',
-    2: 'we have to leave now',
-    3: 'This question is very important',
+    1: '\u8bf7\u7ee7\u7eed\u5f80\u524d\u8d70',
+    2: '\u6211\u4eec\u73b0\u5728\u5fc5\u987b\u79bb\u5f00',
+    3: '\u8fd9\u4e2a\u95ee\u9898\u975e\u5e38\u91cd\u8981',
     4: 'OpenAI',
   };
   let batchCalls = 0;
@@ -502,7 +504,7 @@ async function testProviderTestResults() {
     }
   }
 
-  testTranslator = async () => ['[Translation failed:HTTP 429]'];
+  testTranslator = async () => ['[\u7ffb\u8bd1\u5931\u8d25:HTTP 429]'];
   let legacyFailure;
   try {
     await testTranslation(
@@ -543,7 +545,7 @@ async function testLegacyProviderResultShapes() {
   try {
     for (const [results, expectedTranslation, expectedError] of [
       [['hello'], 'hello', undefined],
-      [['[Translation failed:HTTP 429]'], undefined, 'HTTP 429'],
+      [['[\u7ffb\u8bd1\u5931\u8d25:HTTP 429]'], undefined, 'HTTP 429'],
       [[], undefined, 'empty translation result'],
       [
         [{ targetContent: 'Hello', translationStatus: 'failed' }],

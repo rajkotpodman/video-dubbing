@@ -362,7 +362,7 @@ async function main() {
         testTranslation(provider(), 'en', 'zh'),
         /Connection error/,
       );
-      assert(logs.some((l) => l.message.includes('\u6210\u529f 0 \u6761')));
+      assert(logs.some((l) => l.message.includes('succeeded 0')));
     },
   );
   await check(
@@ -390,7 +390,7 @@ async function main() {
       assert.equal(results[0].translationStatus, 'success');
       assert.equal(results[1].translationStatus, 'failed');
       assert.equal(results[1].targetContent, 'Second sentence');
-      assert(logs.some((l) => l.message.includes('\u6210\u529f 1 \u6761')));
+      assert(logs.some((l) => l.message.includes('succeeded 1')));
     },
   );
   await check(
