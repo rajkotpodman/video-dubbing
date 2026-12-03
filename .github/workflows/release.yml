@@ -59,7 +59,7 @@ jobs:
 
     steps:
       - name: Check out Git repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install Node.js, NPM and Yarn
         uses: actions/setup-node@v4
@@ -304,7 +304,7 @@ jobs:
       contents: write # Required for softprops/action-gh-release
     steps:
       - name: Check out Git repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install Node.js
         uses: actions/setup-node@v4
@@ -500,7 +500,7 @@ jobs:
           echo "sha256_x64=$SHA256_X64" >> $GITHUB_OUTPUT
 
       - name: Checkout Homebrew Tap
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: rajkotpodman/homebrew-tap
           token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
