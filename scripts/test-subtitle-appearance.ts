@@ -187,7 +187,10 @@ async function main() {
     /\{\\rDefault\\1a&HFF&[^}]*\\t\(0,800,\\fscx130\)\}TEST/,
   );
   assert.doesNotMatch(resetGlow, /\{\}|\{[^}]*\{/);
-  const fallback = resolveAssFonts(base, style.fontName);
+  const fallback = resolveAssFonts(
+    buildAssDocument([{ startMs: 0, endMs: 1000, text: `${text}\u4e2d\u6587` }], style),
+    style.fontName,
+  );
   assert.match(fallback.content, /SmartSub Plus/);
   assert.ok(
     fallback.fontNames.length >= 2,

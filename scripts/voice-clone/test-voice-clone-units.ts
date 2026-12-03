@@ -577,8 +577,8 @@ const ttsConfig = require(
   // Chinese number normalization (zipvoice lacks ruleFsts, so Arabic numerals would be read in English).
   const { normalizeChineseCloneText } = ttsConfig;
   for (const [text, language, expected] of [
-    ['90%', 'zh', 'Ninety percent'],
-    ['2026', 'zh', 'two thousand and twenty six'],
+    ['90%', 'zh', '\u767e\u5206\u4e4b\u4e5d\u5341'],
+    ['2026', 'zh', '\u4e8c\u5343\u96f6\u4e8c\u5341\u516d'],
     ['90%', 'en', '90%'],
     [
       'The project is 90% complete, Xiao Ming.',
@@ -591,14 +591,14 @@ const ttsConfig = require(
       'The project is 90% complete, Xiao Ming.',
     ],
     ['price\u306f1500yen\u3067\u3059\u3002', undefined, 'price\u306f1500yen\u3067\u3059\u3002'],
-    ['Price1,234.56Yuan', 'zh-CN', 'Price: 1,234.56 yuan'],
-    ['total amount100,000,000', 'zh', 'Total amount 100 million'],
-    ['growth-3.5%', 'zh', 'Growth was minus 3.5 percent'],
-    ['\uff19\uff10\uff05', 'zh-Hant', 'Ninety percent'],
-    ['2026-09-05', 'zh', 'September 5, 2026'],
-    ['2024/02/29', 'zh', 'February 29, 2024'],
+    ['\u4ef7\u683c1,234.56\u5143', 'zh-CN', '\u4ef7\u683c\u4e00\u5343\u4e8c\u767e\u4e09\u5341\u56db\u70b9\u4e94\u516d\u5143'],
+    ['\u603b\u989d100,000,000', 'zh', '\u603b\u989d\u4e00\u4ebf'],
+    ['\u589e\u957f-3.5%', 'zh', '\u589e\u957f\u8d1f\u767e\u5206\u4e4b\u4e09\u70b9\u4e94'],
+    ['\uff19\uff10\uff05', 'zh-Hant', '\u767e\u5206\u4e4b\u4e5d\u5341'],
+    ['2026-09-05', 'zh', '\u4e8c\u96f6\u4e8c\u516d\u5e74\u4e5d\u6708\u4e94\u65e5'],
+    ['2024/02/29', 'zh', '\u4e8c\u96f6\u4e8c\u56db\u5e74\u4e8c\u6708\u4e8c\u5341\u4e5d\u65e5'],
     ['2026/02/29', 'zh', '2026/02/29'],
-    ['phone010-12345678', 'zh', 'Phone 010\uff0cone two three four five six seven eight'],
+    ['\u7535\u8bdd010-12345678', 'zh', '\u7535\u8bdd\u96f6\u4e00\u96f6\uff0c\u4e00\u4e8c\u4e09\u56db\u4e94\u516d\u4e03\u516b'],
     ['No.007', 'zh', 'No.007'],
     ['Version1.2.3', 'zh', 'Version1.2.3'],
     ['v1.2.3', 'zh', 'v1.2.3'],
@@ -606,7 +606,7 @@ const ttsConfig = require(
     ['https://example.com/v1/2026', 'zh', 'https://example.com/v1/2026'],
     ['Price1,00Yuan', 'zh', 'Price1,00Yuan'],
     ['03/04/2026', 'zh', '03/04/2026'],
-    ['total9,007,199,254,740,992', 'zh', 'total9,007,199,254,740,992'],
+    ['\u603b\u8ba19,007,199,254,740,992', 'zh', '\u603b\u8ba19,007,199,254,740,992'],
     ['Emailhello2026@example.com', 'zh', 'Emailhello2026@example.com'],
     ['No.A123and123B', 'zh', 'No.A123and123B'],
     ['time12:30and range10-20', 'zh', 'time12:30and range10-20'],
@@ -617,34 +617,34 @@ const ttsConfig = require(
       `nzh: ${language || 'auto'} ${text}`,
     );
   eq(
-    normalizeChineseCloneText('today is2020year6month25day'),
-    'Today is June 25, 2020',
+    normalizeChineseCloneText('\u4eca\u5929\u662f2020\u5e746\u670825\u65e5'),
+    '\u4eca\u5929\u662f\u4e8c\u96f6\u4e8c\u96f6\u5e74\u516d\u6708\u4e8c\u5341\u4e94\u65e5',
     'nzh: year digit by digit + Month and day by numerical value',
   );
   eq(
-    normalizeChineseCloneText('increased3.5%'),
-    'increased by 3.5 percent',
+    normalizeChineseCloneText('\u589e\u957f\u4e863.5%'),
+    '\u589e\u957f\u4e86\u767e\u5206\u4e4b\u4e09\u70b9\u4e94',
     'nzh: Percent decimal',
   );
-  eq(normalizeChineseCloneText('account for80%'), '80%', 'nzh: Percent integer');
+  eq(normalizeChineseCloneText('\u536080%'), '\u5360\u767e\u5206\u4e4b\u516b\u5341', 'nzh: Percent integer');
   eq(
-    normalizeChineseCloneText('The ratio of pi is approximately3.14'),
-    'Pi is approximately equal to 3.14',
+    normalizeChineseCloneText('\u5706\u5468\u7387\u7ea6\u7b49\u4e8e3.14'),
+    '\u5706\u5468\u7387\u7ea6\u7b49\u4e8e\u4e09\u70b9\u4e00\u56db',
     'nzh: decimal',
   );
   eq(
-    normalizeChineseCloneText('share1005people participate'),
-    'A total of 1,005 people participated',
+    normalizeChineseCloneText('\u51711005\u4eba\u53c2\u52a0'),
+    '\u5171\u4e00\u5343\u96f6\u4e94\u4eba\u53c2\u52a0',
     'nzh: Thousands of zero padding',
   );
   eq(
-    normalizeChineseCloneText('No.12Chapter said215example'),
-    'Chapter 12 talks about 215 examples',
+    normalizeChineseCloneText('\u7b2c12\u7ae0\u8bb2\u4e86215\u4e2a\u4f8b\u5b50'),
+    '\u7b2c\u5341\u4e8c\u7ae0\u8bb2\u4e86\u4e8c\u767e\u4e00\u5341\u4e94\u4e2a\u4f8b\u5b50',
     'nzh: 10-19 Spoken English 10X + Hundreds',
   );
   eq(
-    normalizeChineseCloneText('phone13800138000'),
-    'Phone number 13800138000',
+    normalizeChineseCloneText('\u7535\u8bdd13800138000'),
+    '\u7535\u8bdd\u4e00\u4e09\u516b\u96f6\u96f6\u4e00\u4e09\u516b\u96f6\u96f6\u96f6',
     'nzh: Very long number string digit by digit',
   );
   eq(
@@ -653,8 +653,8 @@ const ttsConfig = require(
     'nzh: None CJK pure foreign language does not work',
   );
   eq(
-    normalizeChineseCloneText('The total amount reaches12trillions'),
-    'The total amount reaches 12 trillion',
+    normalizeChineseCloneText('\u603b\u989d\u8fbe\u523012\u4e07\u4ebf'),
+    '\u603b\u989d\u8fbe\u5230\u5341\u4e8c\u4e07\u4ebf',
     'nzh: numbers+unit word combination',
   );
 }
@@ -675,9 +675,9 @@ const ttsConfig = require(
   );
   eq(two.length, 2, 'split: If the upper limit is exceeded, the sentences will be read and cut into two pieces.');
   // Long lines without punctuation (common in subtitles): hard upper limit cutoff.
-  const noPunct = splitCloneText(
-    'I hope this will resonate with the other things you have heard, and I will try to establish some connections to prevent you from missing them.',
-  );
+  const noPunctText =
+    '\u6211\u5e0c\u671b\u8fd9\u80fd\u4e0e\u4f60\u542c\u5230\u7684\u5176\u4ed6\u4e8b\u60c5\u4ea7\u751f\u5171\u9e23\u6211\u4f1a\u8bd5\u7740\u5efa\u7acb\u4e00\u4e9b\u8054\u7cfb\u4ee5\u514d\u4f60\u9519\u8fc7\u5b83\u4eec';
+  const noPunct = splitCloneText(noPunctText);
   ok(noPunct.length >= 2, 'split: Long lines without punctuation are hard cut');
   ok(
     noPunct.every((s) => {
@@ -692,12 +692,12 @@ const ttsConfig = require(
   );
   eq(
     noPunct.join(''),
-    'I hope this will resonate with the other things you have heard, and I will try to establish some connections to prevent you from missing them.',
+    noPunctText,
     'split: Cut into pieces and piece them back to the original text without loss.',
   );
   // Space-separated lines are split at space breakpoints.
   const spaced = splitCloneText(
-    "I hope this can resonate with the other things you have heard I'll try to make some connections in case you missed it",
+    '\u6211\u5e0c\u671b\u8fd9\u80fd\u4e0e\u4f60\u542c\u5230\u7684\u5176\u4ed6\u4e8b\u60c5\u4ea7\u751f\u5171\u9e23 \u6211\u4f1a\u8bd5\u7740\u5efa\u7acb\u4e00\u4e9b\u8054\u7cfb\u4ee5\u514d\u4f60\u9519\u8fc7\u5b83\u4eec',
   );
   ok(spaced.length >= 2, 'split: Space lines are cut by spaces');
   // English counts as 0.25 weight (80 chars ≈ 20 CJK).
@@ -713,14 +713,14 @@ const ttsConfig = require(
 // ── Dominant language of text (for cross-lingual clone compensation check) ─────────────────────────────────────
 
 {
-  eq(dominantTextLanguage('I want to talk to you about this book'), 'zh', 'lang: Pure Chinese');
+  eq(dominantTextLanguage('\u6211\u60f3\u8ddf\u4f60\u804a\u804a\u8fd9\u672c\u4e66'), 'zh', 'lang: Pure Chinese');
   eq(
     dominantTextLanguage("I'm going to talk about this book."),
     'en',
     'lang: Pure English',
   );
   eq(
-    dominantTextLanguage('This book is called Paradox of Choice paradox of choice'),
+    dominantTextLanguage('\u8fd9\u672c\u4e66\u53eb\u505a Paradox of Choice'),
     'zh',
     'lang: Mixed Chinese and English (Chinese dominant)',
   );
@@ -735,7 +735,7 @@ const ttsConfig = require(
 // ── Cross-lingual compression correction (character rate closed loop) ───────────────────────────────────────────
 
 {
-  eq(cjkCharCount('i want to talk to you, OK?'), 6, 'cps: CJK Counting ignores punctuation and Latin');
+  eq(cjkCharCount('\u6211\u60f3\u8ddf\u4f60\u804a\u804a\uff0cOK?'), 6, 'cps: CJK Counting ignores punctuation and Latin');
   // Real test case: 16 chars compressed to 1.89s → 8.5 chars/s > 6.5 threshold → corrected to 4.5 chars/s.
   const cps = 16 / 1.89;
   ok(cps > CLONE_ZH_RATE_MAX_CPS, 'cps: Compression scene exceeds threshold');
@@ -892,13 +892,13 @@ const ttsConfig = require(
   );
   ok(
     volcCloneErrorHint(200, 500, 'training count exceed limit').includes(
-      'upper limit',
+      'Training limit reached',
     ),
     'cloneHint: Maximum number of times',
   );
   ok(
     volcCloneErrorHint(200, 45001109, 'WERError audio mismatch').includes(
-      'Quality inspection',
+      'quality',
     ),
     'cloneHint: Audio quality rejected',
   );
@@ -1063,11 +1063,11 @@ const ttsConfig = require(
     elevenCloneErrorHint(
       400,
       'Your subscription does not include instant voice cloning. Please upgrade your plan.',
-    ).includes('The free version does not support'),
+    ).includes('Free tier does not support'),
     'elevenHint: Free package does not include IVC Orientation',
   );
   ok(
-    elevenCloneErrorHint(400, 'sample audio too short').includes('Verification'),
+    elevenCloneErrorHint(400, 'sample audio too short').includes('Reference audio failed'),
     'elevenHint: Material quality rejected',
   );
   ok(
