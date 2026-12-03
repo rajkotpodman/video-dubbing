@@ -102,7 +102,7 @@ jobs:
 
       - name: Upload the smoke working directory
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: crash-smoke-${{ matrix.os }}
           path: ${{ runner.temp }}/crash-smoke

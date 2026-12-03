@@ -193,7 +193,7 @@ jobs:
       - name: Upload unsigned installer (for SignPath)
         id: unsigned
         if: matrix.os_build_arg == 'win' && steps.signing.outputs.policy != ''
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: unsigned-windows-installer
           path: dist/${{ steps.signing.outputs.installer }}
@@ -273,7 +273,7 @@ jobs:
           ls -R staging # List files for debugging
 
       - name: Upload application package artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: app-pkg-${{ matrix.artifact_suffix }}
           path: |
@@ -288,7 +288,7 @@ jobs:
           if-no-files-found: error # Important: fail if no package found
 
       - name: Upload update YAML artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: update-yaml-${{ matrix.artifact_suffix }}
           path: staging/*latest*.yml
