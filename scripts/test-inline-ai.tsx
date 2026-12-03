@@ -17,14 +17,14 @@ import { subtitleHealth } from '../renderer/lib/subtitleHealth';
 
 async function main() {
   assert.equal(
-    subtitleHealth('one two three four five six seven eight', 0, 1, 'zh-CN').tooFast,
+    subtitleHealth('\u4e00\u4e8c\u4e09\u56db\u4e94\u516d\u4e03\u516b', 0, 1, 'zh-CN').tooFast,
     false,
   );
   // 9 chars in 1s is 9.0 CPS <= 8 * 1.15 (9.2), within tolerance
-  assert.equal(subtitleHealth('One, two, three, four, five, six, seven, eight, nine', 0, 1, 'zh').tooFast, false);
+  assert.equal(subtitleHealth('\u4e00\u4e8c\u4e09\u56db\u4e94\u516d\u4e03\u516b\u4e5d', 0, 1, 'zh').tooFast, false);
   // 10 chars in 1s is 10.0 CPS > 9.2, exceeds tolerance
   assert.equal(
-    subtitleHealth('One, two, three, four, five, six, seven, eight, ninety', 0, 1, 'zh').tooFast,
+    subtitleHealth('\u4e00\u4e8c\u4e09\u56db\u4e94\u516d\u4e03\u516b\u4e5d\u5341', 0, 1, 'zh').tooFast,
     true,
   );
   // English: 20 chars in 1s is 20.0 CPS <= 20
@@ -43,7 +43,7 @@ async function main() {
   assert.equal(enWithSpaces.characters, 38);
   assert.equal(enWithSpaces.readingCharacters, 32);
   assert.equal(enWithSpaces.tooFast, false);
-  assert.equal(subtitleHealth('One, two, three, four, five, six, seven, eight, nine', 0, 1).threshold, 8);
+  assert.equal(subtitleHealth('\u4e00\u4e8c\u4e09\u56db\u4e94\u516d\u4e03\u516b\u4e5d', 0, 1).threshold, 8);
   assert.equal(subtitleHealth('e\u0301', 0, 1).characters, 1);
   assert.equal(subtitleHealth('a b\r\ncd', 0, 2).characters, 5);
   assert.equal(subtitleHealth('a b\ncd', 0, 2).longestLine, 3);

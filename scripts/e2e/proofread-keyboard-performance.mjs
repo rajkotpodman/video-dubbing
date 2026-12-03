@@ -192,7 +192,7 @@ try {
       gpuFeatures: app.getGPUFeatureStatus(),
     }),
   );
-  await page.getByRole('button', { name: 'skip', exact: true }).click();
+  await page.getByRole('button', { name: 'Skip', exact: true }).click();
   await page.evaluate(
     async ({ source, target, media, roles, complex }) => {
       const task = await window.ipc.invoke('createProofreadTask', {
@@ -214,8 +214,8 @@ try {
     { source, target, media, roles, complex },
   );
   const start = performance.now();
-  await page.getByRole('button', { name: 'Proofreading', exact: true }).click();
-  const timeline = page.getByRole('region', { name: 'audio waveform', exact: true });
+  await page.getByRole('button', { name: 'Proofread', exact: true }).click();
+  const timeline = page.getByRole('region', { name: 'Waveform', exact: true });
   await expect(timeline).toHaveAttribute('data-waveform-ready', 'true', {
     timeout: 120000,
   });
@@ -228,13 +228,13 @@ try {
   if (complex)
     await expect(
       page
-        .getByRole('button', { name: 'Modify the role of this subtitle', exact: true })
+        .getByRole('button', { name: "Edit this subtitle's roles", exact: true })
         .first(),
     ).toBeVisible();
   if (complex) {
     const roleButton = page
       .locator('#subtitle-0')
-      .getByRole('button', { name: 'Modify the role of this subtitle', exact: true });
+      .getByRole('button', { name: "Edit this subtitle's roles", exact: true });
     await roleButton.focus();
     await roleButton.press('Enter');
     await expect(
@@ -335,25 +335,25 @@ try {
   await page.locator('#subtitle-3').click({ position: { x: 4, y: 4 } });
   await page.locator('#subtitle-tgt-3').fill('');
   await page.locator('#subtitle-1').click({ position: { x: 4, y: 4 } });
-  await page.getByRole('switch', { name: 'only look at failure' }).click();
+  await page.getByRole('switch', { name: 'Failed only' }).click();
   await page.locator('#subtitle-tgt-1').fill('Repaired translation');
   await page.locator('#subtitle-tgt-1').press(`${modifier}+Enter`);
   await expect(page.locator('#subtitle-tgt-3')).toBeFocused();
   await page.keyboard.press(`${modifier}+Enter`);
   await expect(page.locator('#subtitle-tgt-3')).toBeFocused();
-  await page.getByRole('switch', { name: 'only look at failure' }).click();
+  await page.getByRole('switch', { name: 'Failed only' }).click();
   checks.push(
     'Filtered Cmd/Ctrl+Enter after repairing pinned row, final visible row stays focused',
   );
 
   await page.locator('#subtitle-src-3').focus();
   await page.keyboard.press(`${modifier}+f`);
-  const search = page.getByPlaceholder('Enter search content');
+  const search = page.getByPlaceholder('Enter search text');
   await expect(search).toBeFocused();
   await search.pressSequentially('Needle9999');
   const searchStart = performance.now();
   await page.getByRole('button', { name: 'Search', exact: true }).click();
-  await page.getByRole('button', { name: 'next place', exact: true }).click();
+  await page.getByRole('button', { name: 'Next match', exact: true }).click();
   await expect(page.locator('#subtitle-src-9999')).toBeVisible();
   metrics.searchToRowMs = performance.now() - searchStart;
   await search.fill('Native undo text');
@@ -551,14 +551,14 @@ try {
       false,
     );
     await assertRowGeometry();
-    await page.getByRole('button', { name: 'view', exact: true }).click();
+    await page.getByRole('button', { name: 'View', exact: true }).click();
     await page.getByRole('button', { name: 'Expand all', exact: true }).click();
     await assertRowGeometry();
-    await page.getByRole('button', { name: 'Big', exact: true }).click();
+    await page.getByRole('button', { name: 'L', exact: true }).click();
     await assertRowGeometry();
     await page.getByRole('button', { name: 'Collapse all', exact: true }).click();
     await assertRowGeometry();
-    await page.getByRole('button', { name: 'in', exact: true }).click();
+    await page.getByRole('button', { name: 'M', exact: true }).click();
     await assertRowGeometry();
     await page.keyboard.press('Escape');
     if (trace)
@@ -730,10 +730,10 @@ try {
   // Do not add a browser-storage flush or a settling delay to this test.
   await unfocus();
   await page.keyboard.press(`${modifier}+f`);
-  const crashSearch = page.getByPlaceholder('Enter search content');
+  const crashSearch = page.getByPlaceholder('Enter search text');
   await crashSearch.fill('Needle9999');
   await page.getByRole('button', { name: 'Search', exact: true }).click();
-  await page.getByRole('button', { name: 'next place', exact: true }).click();
+  await page.getByRole('button', { name: 'Next match', exact: true }).click();
   await crashSearch.press('Escape');
   await page.locator('#subtitle-src-9999').focus();
   await page.locator('#subtitle-src-9999').pressSequentially('CRASH_LAST_KEY');
@@ -785,7 +785,7 @@ try {
     dialog.showMessageBoxSync = () => 0;
   });
   await page.evaluate((url) => window.next.router.push(url), url);
-  await page.getByRole('button', { name: 'Proofreading', exact: true }).click();
+  await page.getByRole('button', { name: 'Proofread', exact: true }).click();
   await page.getByRole('button', { name: 'Restore draft', exact: true }).click();
   metrics.draftAfterRestore = await readDraftTail();
   assert.match(
@@ -794,10 +794,10 @@ try {
   );
   await unfocus();
   await page.keyboard.press(`${modifier}+f`);
-  const recoveredSearch = page.getByPlaceholder('Enter search content');
+  const recoveredSearch = page.getByPlaceholder('Enter search text');
   await recoveredSearch.fill('thirty keyboard events measured');
   await page.getByRole('button', { name: 'Search', exact: true }).click();
-  await page.getByRole('button', { name: 'next place', exact: true }).click();
+  await page.getByRole('button', { name: 'Next match', exact: true }).click();
   await recoveredSearch.press('Escape');
   await expect(page.locator('#subtitle-src-9999')).toHaveValue(
     /thirty keyboard events measured/,

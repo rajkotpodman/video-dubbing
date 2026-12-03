@@ -4,7 +4,7 @@
   "productName": "Video Dubbing",
   "description": "Video Dubbing — Video-to-subtitle, subtitle translation, and AI dubbing software supporting multiple transcription engines (whisper.cpp, faster-whisper, FunASR, Qwen3-ASR, FireRedASR, NVIDIA Parakeet, Whisper CLI), translation services, TTS dubbing, and hardware acceleration",
   "version": "3.12.2",
-  "author": "rajkotpodman",
+  "author": "rajkotpodman <rajkotpodman@users.noreply.github.com>",
   "repository": {
     "type": "git",
     "url": "https://github.com/rajkotpodman/video-dubbing.git"

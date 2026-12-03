@@ -22,8 +22,8 @@ async function main() {
     text: 'xa-WORD',
     count: 1,
   });
-  assert.deepEqual(replaceGlossaryTerm('alice and alice', 'Alice', 'Alice'), {
-    text: 'alice and alice',
+  assert.deepEqual(replaceGlossaryTerm('\u7231\u4e3d\u4e1d and \u7231\u4e3d\u4e1d', '\u7231\u4e3d\u4e1d', 'Alice'), {
+    text: 'Alice and Alice',
     count: 2,
   });
   assert.deepEqual(replaceGlossaryTerm('C++ C++', 'C++', 'CPP'), {
@@ -38,7 +38,7 @@ async function main() {
     startTimeInSeconds: 0,
     endTimeInSeconds: 1,
     sourceContent: 'Alice says hello',
-    targetContent: 'Alice',
+    targetContent: '\u7231\u4e3d\u4e1d',
     content: ['Alice says hello'],
     translationStatus: 'failed',
   });
@@ -47,7 +47,7 @@ async function main() {
   const translation = planGlossaryReplacement(
     cues,
     'targetContent',
-    'Alice',
+    '\u7231\u4e3d\u4e1d',
     'Alice',
   );
   assert.equal(translation.count, 2);
@@ -60,7 +60,7 @@ async function main() {
     'Alicia',
   );
   assert.deepEqual(source.next[0].content, ['Alicia says hello']);
-  assert.equal(source.next[0].targetContent, 'Alice');
+  assert.equal(source.next[0].targetContent, '\u7231\u4e3d\u4e1d');
   assert.equal(source.snapshot, snapshot);
   assert.equal(
     JSON.stringify(cues),

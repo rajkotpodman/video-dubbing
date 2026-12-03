@@ -30,7 +30,7 @@ export const repoRoot = path.resolve(
 );
 
 /** Use a non-ASCII directory name with any ANSI code page to simulate a Chinese username. */
-export const NON_ASCII_DIR = 'Chinese users-test';
+export const NON_ASCII_DIR = '\u4e2d\u6587\u7528\u6237-test';
 
 /** with scripts/fetch-sherpa-native.mjs of getPlatformKey() consistent. */
 export function sherpaPlatformKey() {

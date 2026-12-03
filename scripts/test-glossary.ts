@@ -325,10 +325,10 @@ function testImportMergeSemantics(): void {
     'a missing note column preserves an existing note and skips no-op updates',
   );
   equal(
-    mergeGlossaryImportEntry(current, imported('Alice', 'Alice')),
+    mergeGlossaryImportEntry(current, imported('Alice', '\u7231\u4e3d\u4e1d')),
     {
       kind: 'update',
-      value: { source: 'Alice', target: 'Alice', note: 'lead role' },
+      value: { source: 'Alice', target: '\u7231\u4e3d\u4e1d', note: 'lead role' },
     },
     'a missing note column preserves the note while updating the target',
   );
@@ -591,7 +591,7 @@ function testCsvImportExport(): void {
   );
 
   const localized = parseGlossaryContent(
-    'Original text,expected translation,Remarks\nAlice,Alice,role',
+    '\u539f\u6587,\u671f\u671b\u8bd1\u6587,\u5907\u6ce8\nAlice,Alice,role',
     'csv',
   );
   equal(
@@ -833,32 +833,32 @@ function testTaskGlossarySelection(): void {
 function testGlossarySourceLabel(): void {
   equal(
     describeGlossarySource(undefined),
-    'Globally enabled',
+    'globally enabled',
     'undefined ids label as globally enabled fallback',
   );
   equal(
     describeGlossarySource([]),
-    'task vocabulary 0 a',
+    '0 task glossary(ies)',
     'empty id array labels as zero task glossaries',
   );
   equal(
     describeGlossarySource(['a', 'b']),
-    'task vocabulary 2 a',
+    '2 task glossary(ies)',
     'explicit ids label counts the ids that were passed',
   );
   equal(
     describeGlossaryContext('Read through the abstract', undefined),
-    'Read through the abstract, Globally enabled',
+    'Read through the abstract, globally enabled',
     'summary context identifies the globally enabled fallback',
   );
   equal(
     describeGlossaryContext('Proofreading page slip AI Optimize', []),
-    'Proofreading page slip AI Optimize, task vocabulary 0 a',
+    'Proofreading page slip AI Optimize, 0 task glossary(ies)',
     'proofread context identifies an explicit empty selection',
   );
   equal(
     describeGlossaryContext('AI subtitle correction 1/2', ['a', 'b']),
-    'AI subtitle correction 1/2, task vocabulary 2 a',
+    'AI subtitle correction 1/2, 2 task glossary(ies)',
     'correction batch context identifies explicit task glossaries',
   );
 }

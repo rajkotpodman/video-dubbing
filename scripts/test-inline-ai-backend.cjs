@@ -34,7 +34,7 @@ require.extensions['.ts'] = (module, filename) =>
   );
 Module._load = function (request, parent, isMain) {
   if (request === 'electron')
-    return { app: { getPath: () => userData }, ipcMain };
+    return { app: { getPath: () => userData, getVersion: () => '3.12.2' }, ipcMain };
   if (request.endsWith('/storeManager'))
     return {
       logMessage() {},

@@ -291,7 +291,7 @@ async function main() {
       ]);
       await assert.rejects(
         audio.extractAudio(input, path.join(root, 'no-audio.wav')),
-        /No audio track included/,
+        /does not contain an audio track/,
       );
     },
   );
