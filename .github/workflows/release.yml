@@ -316,13 +316,13 @@ jobs:
       # Downloading everything together would overwrite the signed file, leaving an unsigned package in the Release,
       # while latest.yml holds the signed file's sha512—breaking auto-update verification for all Windows users.
       - name: Download package artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: app-pkg-*
           path: all_build_artifacts # Download each artifact into its own subdirectory
 
       - name: Download update YAML artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: update-yaml-*
           path: all_build_artifacts
