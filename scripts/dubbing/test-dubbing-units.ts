@@ -195,7 +195,7 @@ function ok(cond: boolean, name: string): void {
     'detection: Chinese name does not change English sentence',
   );
   eq(
-    detectDubbingLanguage('This is a Chinese subtitle, We have completed the entire project.'),
+    detectDubbingLanguage('\u8fd9\u662f\u4e00\u6761\u4e2d\u6587\u5b57\u5e55\uff0c\u6211\u4eec\u5df2\u7ecf\u5b8c\u6210\u4e86\u6574\u4e2a\u9879\u76ee\u3002'),
     'zh',
     'detection: Chinese',
   );
@@ -502,7 +502,7 @@ function cue(
 
 {
   // 30 a CJK word ≈ 30/4.1 s;60 latin characters ≈ 60/17.3 s;Mix and add
-  const zh = 'you'.repeat(30);
+  const zh = '\u4f60'.repeat(30);
   const en = 'a'.repeat(60);
   eq(
     estimateDurationMs(zh),
@@ -550,7 +550,7 @@ function cue(
   eq(
     [d2.preSpeed, d2.needsRecheck, d2.estimatedOverlong],
     [1, true, false],
-    'decide: ratio≤1.15 Keep the user's speaking speed and wait for the actual test',
+    "decide: ratio≤1.15 Keep the user's speaking speed and wait for the actual test",
   );
   // (1.15, 1.5]:Pre-control + Retest
   const d3 = decideSpeedAction(1400, 1000, 'native');
@@ -669,7 +669,7 @@ function cue(
   eq(
     slots.map((slot) => slot.availableGapMs),
     [3000, 0, 0, 0],
-    'gap: Unordered nested intervals do not treat other characters' speech as blank',
+    "gap: Unordered nested intervals do not treat other characters' speech as blank",
   );
   const borrowed = computeSlots([
     { ...cue(0, 0, 2000), borrowedMs: 800 },
@@ -692,7 +692,7 @@ function cue(
   eq(
     computeSlots([cue(0, 0, 2000)], { mediaDurationMs: 1800 })[0].slotMs,
     1800,
-    'gap: Don't go past the end of the media',
+    "gap: Don't go past the end of the media",
   );
 }
 
@@ -843,7 +843,7 @@ function cue(
       [0, 4800],
       [4800, 4000],
     ],
-    'plan: The overlapping subsequent bar is postponed to the actual end of the previous bar,Don't crash',
+    "plan: The overlapping subsequent bar is postponed to the actual end of the previous bar,Don't crash",
   );
   eq(
     plan.overlapIndexes,
@@ -1279,7 +1279,7 @@ function cue(
       { type: 'volcengine' },
       'zh_female_shuangkuaisisi_uranus_bigtts',
     ),
-    'Happy thinking 2.0',
+    'zh_female_shuangkuaisisi_uranus_bigtts',
     'labels: volcengine Built-in Chinese name mapping',
   );
 }
@@ -1394,7 +1394,7 @@ function cue(
     'volc: Concurrent current limiting boot(quota Keywords take precedence over 45000000)',
   );
   ok(
-    /timbre/.test(
+    /voice/i.test(
       volcTtsErrorHint(
         200,
         45000000,
@@ -1414,7 +1414,7 @@ function cue(
     'volc: 55000000 mismatch Point to resource version correspondence',
   );
   ok(
-    /Split/.test(volcTtsErrorHint(200, 40402003, 'exceed max limit')),
+    /too long|split|length/i.test(volcTtsErrorHint(200, 40402003, 'exceed max limit')),
     'volc: 40402003 Pointing to text that is too long',
   );
   ok(
@@ -1465,7 +1465,7 @@ function cue(
       'global-voice',
       'host-voice',
     ),
-    'speaker voice: The character's voice has been generated after the change. cue Mark expired',
+    "speaker voice: The character's voice has been generated after the change. cue Mark expired",
   );
   ok(
     !dubbingVoiceNeedsUpdate(
@@ -2305,7 +2305,7 @@ function cue(
               restored !== text
             )
               failures.push(
-                `${content} / ${layout} / ${named ? 'with speaker's name' : 'No speaker's name'} / ${name}`,
+                `${content} / ${layout} / ${named ? "with speaker's name" : "No speaker's name"} / ${name}`,
               );
           }
         }

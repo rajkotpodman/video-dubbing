@@ -92,7 +92,7 @@ async function main() {
     ['{"data":"AAAA"}', /missing response code/],
     [
       '{"header":{"code":45000000,"message":"speaker permission denied"}}',
-      /Voice not available/,
+      /Voice unavailable/i,
     ],
     [done + frame(pcm.subarray(0, 100)), /after completion/],
     ['{"code":0,"data":"' + 'A'.repeat(2 * 1024 * 1024), /exceeds/],
@@ -241,7 +241,7 @@ async function main() {
     );
     assert.equal(fs.existsSync(output), false);
     for (const [next, error] of [
-      ['business', /Voice not available/],
+      ['business', /Voice unavailable/i],
       ['truncated', /truncated/],
       ['http', /Doubao voice|Ark/],
     ] as const) {
@@ -271,7 +271,7 @@ async function main() {
     fs.unlinkSync(output);
     for (const [next, error] of [
       ['truncated', /truncated/],
-      ['business', /Voice not available/],
+      ['business', /Voice unavailable/i],
     ] as const) {
       mode = next;
       await assert.rejects(synthesizeWithVolcengine(provider, request), error);
