@@ -126,7 +126,7 @@ async function main() {
       );
     }
   }
-  await assert.rejects(proc.buildDubTrack(session, { config }), /Over limit/);
+  await assert.rejects(proc.buildDubTrack(session, { config }), /overlong/i);
   const previous = { ...session.cues[0] };
   const rename = fs.renameSync;
   fs.renameSync = () => {
@@ -291,13 +291,13 @@ async function main() {
   session.mediaDurationMs = 2600;
   assert.throws(
     () => proc.borrowFollowingSilence(session, 0, config),
-    /Not enough white space/,
+    /Insufficient following silence/i,
   );
   session.mediaDurationMs = 0;
   session.cues[1].startMs = 2500;
   assert.throws(
     () => proc.borrowFollowingSilence(session, 0, config),
-    /Not enough white space/,
+    /Insufficient following silence/i,
   );
   session.cues[1].startMs = 4000;
   session.detectedLanguage = 'en';
@@ -315,7 +315,7 @@ async function main() {
   session.cues[0].synthesizedInputKey = 'legacy-alignment';
   assert.throws(
     () => proc.borrowFollowingSilence(session, 0, config),
-    /Regenerate/,
+    /Regenerate/i,
   );
   await assert.rejects(
     proc.resynthesizeCue(
@@ -324,7 +324,7 @@ async function main() {
       { text: 'Short.', expectedCue: { text: 'other window text' } },
       config,
     ),
-    /other windows/,
+    /another window/i,
   );
   const speechInput = process.env.SMARTSUB_TEST_SPEECH;
   let speechEvidence;

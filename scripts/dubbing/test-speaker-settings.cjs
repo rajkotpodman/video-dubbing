@@ -481,7 +481,7 @@ async function main() {
     session.cues.map((cue) => path.basename(cue.wavPath)).sort(),
     'failed synthesis removes partial attempt and retains prior artifacts',
   );
-  await assert.rejects(proc.buildDubTrack(session, { config }), /Regenerate/);
+  await assert.rejects(proc.buildDubTrack(session, { config }), /Regenerate/i);
   cancelNext = true;
   await assert.rejects(proc.resynthesizeCue(session, 0, {}, config));
   assert.equal(session.cues[0].wavPath, previousWav);
@@ -667,13 +667,13 @@ async function main() {
   );
   await assert.rejects(
     proc.runDubbingBatch(merged, config, () => {}),
-    /Confirm merge roles/,
+    /merged speakers/i,
   );
   await assert.rejects(
     proc.resynthesizeCue(merged, 0, {}, config),
-    /Confirm merge roles/,
+    /merged speakers/i,
   );
-  await assert.rejects(proc.buildDubTrack(merged, { config }), /Confirm merge roles/);
+  await assert.rejects(proc.buildDubTrack(merged, { config }), /merged speakers/i);
   proc.disposeDubbingSession(merged.id);
   merged = proc.restoreDubbingSession(merged.id).session;
   assert.equal(

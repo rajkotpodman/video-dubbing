@@ -140,7 +140,7 @@ async function main() {
   assert.equal(proc.syncDubbingVoiceStaleness(restored, english), 2);
   await assert.rejects(
     proc.buildDubTrack(restored, { config: english }),
-    /Regenerate/,
+    /Regenerate/i,
   );
   await proc.previewVoice(config.engine, '0', '90%', { language: 'en-GB' });
   assert.equal(requests.at(-1).language, 'en-GB');
@@ -185,7 +185,7 @@ async function main() {
       '90%',
       { language: 'en' },
     ),
-    /Not supported/,
+    /does not support/i,
   );
 
   const cloud = {
@@ -251,7 +251,7 @@ async function main() {
   proc.flushDubbingSession(reviewed);
   await assert.rejects(
     pipeline.rebuildDubTrackForFile(event, file, task),
-    /Regenerate/,
+    /Regenerate/i,
   );
   await proc.runDubbingBatch(reviewed, reviewConfig, () => {});
   const beforeRebuild = requests.length;
@@ -334,7 +334,7 @@ async function main() {
       ...task,
       dub: { ...task.dub, voice: '1' },
     }),
-    /Security update bilingual subtitles/,
+    /Unable to safely update bilingual subtitle/i,
   );
   fs.writeFileSync(
     bilingual,
@@ -345,7 +345,7 @@ async function main() {
       ...task,
       dub: { ...task.dub, voice: '1' },
     }),
-    /Timeline is inconsistent/,
+    /timelines do not match/i,
   );
   fs.writeFileSync(bilingual, goodBilingual);
   proc.disposeDubbingSession(reviewed.id);
@@ -394,10 +394,10 @@ async function main() {
   fs.mkdirSync(path.join(wbDir, 'tmp'), { recursive: true });
   fs.mkdirSync(wbManaged, { recursive: true });
   const wbRows = [
-    ['Hello there, welcome to our show.', 'hello, welcome to our show.'],
+    ['Hello there, welcome to our show.', '\u4f60\u597d\uff0c\u6b22\u8fce\u6765\u5230\u6211\u4eec\u7684\u8282\u76ee\u3002'],
     [
       'How was your day today, I hope everything went well.',
-      'how are you doing today, hope everything goes well.',
+      '\u4eca\u5929\u8fc7\u5f97\u600e\u4e48\u6837\uff0c\u5e0c\u671b\u4e00\u5207\u987a\u5229\u3002',
     ],
   ];
   const wbChinese = wbRows.map(([, zh]) => zh);
@@ -624,7 +624,7 @@ async function main() {
     });
   });
   assert.equal(result.type, 'done');
-  assert.equal(generated[0].text, 'Ninety percent');
+  assert.equal(generated[0].text, '\u767e\u5206\u4e4b\u4e5d\u5341');
   assert.equal(generated[0].generationConfig.referenceText, 'In 2026, Xiao Ming.');
   proc.disposeDubbingSession(restored.id);
   console.log(
