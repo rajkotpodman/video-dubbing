@@ -198,7 +198,7 @@ class ReviewTests(unittest.TestCase):
         self.assertFalse(confidence([{"word": "no metadata"}]))
 
     def test_cjk_normalization(self):
-        self.assertEqual(normalize("hello\uff0cworld\uff01"), "hello world")
+        self.assertEqual(normalize("\u4f60\u597d\uff0c\u4e16\u754c\uff01"), "\u4f60\u597d\u4e16\u754c")
         self.assertEqual(normalize("\uff21\uff11\uff12\uff13"), "a123")
 
     def test_apply_inside_segment_preserves_all_unedited_words(self):
@@ -233,9 +233,9 @@ class ReviewTests(unittest.TestCase):
         self.assertLessEqual(b, 20.3)
 
     def test_cjk_insertion_aligns_with_real_character_anchors(self):
-        left = words("today us learn Chinese courses", 0)
-        inserted = words("This is new content", 2)
-        right = words("now continue Next section courses", 4)
+        left = words("\u4eca\u5929 \u6211\u4eec \u5b66\u4e60 \u4e2d\u6587 \u8bfe\u7a0b", 0)
+        inserted = words("\u8fd9\u662f \u65b0 \u5185\u5bb9", 2)
+        right = words("\u73b0\u5728 \u7ee7\u7eed \u4e0b\u4e00\u8282 \u8bfe\u7a0b", 4)
         original = [segment(left), segment(right)]
         proposal = propose_edit(
             original,
@@ -245,7 +245,7 @@ class ReviewTests(unittest.TestCase):
             7,
         )
         self.assertIsNotNone(proposal)
-        self.assertEqual(normalize(proposal["text"]), "This is new content")
+        self.assertEqual(normalize(proposal["text"]), "\u8fd9\u662f\u65b0\u5185\u5bb9")
 
     def test_distant_duplicate_does_not_create_an_insertion(self):
         original = [

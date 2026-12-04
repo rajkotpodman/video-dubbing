@@ -21,7 +21,7 @@ def fixture(token="Great."):
 
 class ShortRetimeTests(unittest.TestCase):
     def test_move_only_time_preserve_every_character_and_neighbour(self):
-        for token in ["Great.", "Oh!", "thank you\uff01"]:
+        for token in ["Great.", "Oh!", "\u8c22\u8c22\uff01"]:
             original, decoded, candidate, speech = fixture(token)
             snapshot = copy.deepcopy(original)
             proposal = propose_short_retime(original, decoded, candidate, speech, 20)
