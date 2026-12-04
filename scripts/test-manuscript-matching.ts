@@ -324,16 +324,16 @@ async function run(): Promise<void> {
   const threeCueLocalReorder = await matchManuscriptToCues(
     [
       {
-        text: 'In this comprehensive and detailed course presentation, we will discuss all important content in sequence and first introduce all content.',
+        text: '\u5728\u672c\u6b21\u5168\u9762\u800c\u8be6\u7ec6\u7684\u8bfe\u7a0b\u4ecb\u7ecd\u4e2d\u6211\u4eec\u5c06\u4f9d\u6b21\u8ba8\u8bba\u6240\u6709\u91cd\u8981\u5185\u5bb9\u5e76\u9996\u5148\u4ecb\u7ecd',
       },
       {
-        text: 'We will first introduce Chinese, then introduce English, and finally summarize all content and provide practical suggestions to help you understand and apply these knowledge to solve real-world problems.',
+        text: '\u4e2d\u6587\u7136\u540e\u4ecb\u7ecd\u82f1\u6587\u6700\u540e\u603b\u7ed3\u5168\u90e8\u5185\u5bb9\u5e76\u63d0\u4f9b\u5b9e\u7528\u5efa\u8bae',
       },
       {
-        text: 'Give practical suggestions to help you understand and apply these knowledge to solve real-world problems.',
+        text: '\u5e2e\u52a9\u5927\u5bb6\u7406\u89e3\u5e76\u8fd0\u7528\u8fd9\u4e9b\u77e5\u8bc6\u6765\u89e3\u51b3\u5b9e\u9645\u95ee\u9898',
       },
     ],
-    'In this comprehensive and detailed course presentation, we will discuss all important content in sequence and first introduce English, then introduce Chinese, and finally summarize all content and provide practical suggestions to help you understand and apply these knowledge to solve real-world problems.',
+    '\u5728\u672c\u6b21\u5168\u9762\u800c\u8be6\u7ec6\u7684\u8bfe\u7a0b\u4ecb\u7ecd\u4e2d\u6211\u4eec\u5c06\u4f9d\u6b21\u8ba8\u8bba\u6240\u6709\u91cd\u8981\u5185\u5bb9\u5e76\u9996\u5148\u4ecb\u7ecd\u82f1\u6587\u7136\u540e\u4ecb\u7ecd\u4e2d\u6587\u6700\u540e\u603b\u7ed3\u5168\u90e8\u5185\u5bb9\u5e76\u63d0\u4f9b\u5b9e\u7528\u5efa\u8bae\u5e2e\u52a9\u5927\u5bb6\u7406\u89e3\u5e76\u8fd0\u7528\u8fd9\u4e9b\u77e5\u8bc6\u6765\u89e3\u51b3\u5b9e\u9645\u95ee\u9898',
   );
   eq(
     threeCueLocalReorder.replacedCues,
@@ -403,8 +403,8 @@ async function run(): Promise<void> {
     'single edit: Symmetrical error tolerance between recognizing one more Chinese character in a short sentence and missing it',
   );
   const unsafeShortSingleEdit = await matchManuscriptToCues(
-    [{ text: 'Today we introduce the text matching function' }],
-    'Today we introduce the document matching function',
+    [{ text: '\u4eca\u5929\u4ecb\u7ecd\u5339\u914d' }],
+    '\u4eca\u5929\u4ecb\u53ec\u5339\u914d',
   );
   eq(
     unsafeShortSingleEdit.replacedCues,
@@ -412,8 +412,8 @@ async function run(): Promise<void> {
     'single edit safety: Do not relax the editing budget for one Chinese character if the text is too short',
   );
   const unsafeShortSubstitution = await matchManuscriptToCues(
-    [{ text: 'Today we will introduce the draft matching function' }],
-    'Today we introduce the draft matching function',
+    [{ text: '\u4eca\u5929\u6765\u4ecb\u7ecd\u5339\u914d' }],
+    '\u4eca\u5929\u4ecb\u7ecd\u5339\u914d',
   );
   eq(
     unsafeShortSubstitution.replacedCues,
@@ -433,8 +433,8 @@ async function run(): Promise<void> {
   // off-LIS anchor (displacement 10), which is noise rather than a supported
   // local reorder.
   const coincidentalAnchorCrossing = await matchManuscriptToCues(
-    [{ text: '15' }],
-    'Ding, A, B, B, B, B, B, B, D, B, B, B, B, B',
+    [{ text: '\u7532\u4e59\u4e59\u4e59\u4e59\u4e59\u4e59\u4e59\u4e59\u4e59\u4e59\u4e19\u4e01' }],
+    '\u4e01\u4e59\u4e59\u4e59\u4e59\u4e59\u4e59\u4e59\u4e59\u4e59\u4e59\u4e19\u620a',
   );
   eq(
     coincidentalAnchorCrossing.replacedCues,
@@ -442,8 +442,8 @@ async function run(): Promise<void> {
     'order anchors: single chance crossing Not enough to determine local order change',
   );
   const twoAlignedSubstitutions = await matchManuscriptToCues(
-    [{ text: 'A, B, B, B, B, B, B, B, B' }],
-    'A, B, C, W, D, A, C, A, C, B',
+    [{ text: '\u4eca\u5929\u6211\u4eec\u5728\u8fd9\u91cc\u8be6\u7ec6\u6d4b\u8bd5\u6587\u7a3f\u5339\u914d\u529f\u80fd\u7684\u6574\u4f53\u51c6\u786e\u6027\u4e0e\u7a33\u5b9a\u6027' }],
+    '\u4eca\u5929\u6211\u4eec\u5728\u8fd9\u91cc\u8be6\u7ec6\u6d4b\u8bd5\u6587\u672c\u5339\u914d\u529f\u7528\u7684\u6574\u4f53\u51c6\u786e\u6027\u4e0e\u7a33\u5b9a\u6027',
   );
   eq(
     twoAlignedSubstitutions.replacedCues,
@@ -565,7 +565,7 @@ async function run(): Promise<void> {
     );
     const gb18030 = await readManuscriptFile(gb18030Path);
     eq(gb18030.encoding, 'gb18030', 'file: GBK/GB18030 Fallback recognition');
-    eq(gb18030.text, 'Chinese manuscript', 'file: GB18030 Text');
+    eq(gb18030.text, '\u4e2d\u6587\u6587\u7a3f', 'file: GB18030 Text');
 
     const oversizedPath = path.join(tmpDir, 'oversized.txt');
     fs.writeFileSync(

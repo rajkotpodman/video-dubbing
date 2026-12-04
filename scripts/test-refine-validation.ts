@@ -52,7 +52,7 @@ const mockGoogle: Provider = {
 const mockUnconfiguredDeepseek: Provider = {
   id: 'deepseek-empty',
   name: 'DeepSeek',
-  type: 'deepseek',
+  type: 'openai',
   isAi: true,
   apiKey: '', // Not configured
 };

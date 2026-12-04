@@ -21,7 +21,13 @@ require.extensions['.ts'] = (module, filename) =>
     filename,
   );
 Module._load = function (request, parent, isMain) {
-  if (parent?.filename.endsWith('/speakerDiarization/stage.ts')) {
+  if (request === 'electron') {
+    return {
+      app: { getPath: () => os.tmpdir() },
+      ipcMain: { handle: () => {} },
+    };
+  }
+  if (parent?.filename.replace(/\\/g, '/').endsWith('/speakerDiarization/stage.ts')) {
     if (request === '../storeManager')
       return { logMessage: (...args) => fixture.logs.push(args) };
     if (request === '../sherpaOnnx/sherpaLibPaths')

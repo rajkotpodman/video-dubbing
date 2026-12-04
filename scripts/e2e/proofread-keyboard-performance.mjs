@@ -239,7 +239,7 @@ try {
     await roleButton.press('Enter');
     await expect(
       page.getByRole('checkbox', {
-        name: 'Toggle Speaker 1 for this subtitle',
+        name: 'Toggle role Speaker 1 for this subtitle',
         exact: true,
       }),
     ).toBeChecked();
@@ -248,7 +248,7 @@ try {
     await roleButton.click();
     await expect(page.getByRole('dialog')).toBeVisible();
     const secondSpeaker = page.getByRole('checkbox', {
-      name: 'Toggle Speaker 2 for this subtitle',
+      name: 'Toggle role Speaker 2 for this subtitle',
       exact: true,
     });
     await expect(secondSpeaker).toBeChecked();

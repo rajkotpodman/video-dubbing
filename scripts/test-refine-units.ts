@@ -161,7 +161,10 @@ const unlimitedLimits = limitsFromCueOptions({
 eq(unlimitedLimits.lengthCheckEnabled, false, 'limits: Turn off verification without limiting length');
 eq(unlimitedLimits.cjkCharLimit, 18, 'limits: There is no limit to the length, but the prompt word is still limited to the default length.');
 
-ok(isMainlyCjk('We use Kubernetes Do expansion and contraction'), 'lang: Chinese and English mixed judgment CJK');
+ok(
+  isMainlyCjk('\u6211\u4eec\u4f7f\u7528 Kubernetes \u505a\u6269\u7f29\u5bb9'),
+  'lang: Chinese and English mixed judgment CJK',
+);
 ok(!isMainlyCjk('so the first thing we did'), 'lang: Pure English vs. Latin');
 eq(normalizeForCompare(' a b\nc '), 'abc', 'norm: Go to all blank');
 
@@ -169,30 +172,30 @@ eq(normalizeForCompare(' a b\nc '), 'abc', 'norm: Go to all blank');
 
 const limits = limitsFromCueOptions(undefined);
 const vOk = validateSegmentation(
-  'Hello everyone, let’s chat today',
-  ['Hello everyone', 'Let\'s talk today'],
+  "Hello everyone, let's chat today",
+  ['Hello everyone', "let's chat today"],
   limits,
 );
 eq(vOk.ok, true, 'validator: Legal output passes');
 eq(vOk.feedback, '', 'validator: No feedback when passing');
 
 const vModified = validateSegmentation(
-  'Hello everyone, let’s chat today',
-  ['Hello everyone', 'Let\'s chat today'],
+  "Hello everyone, let's chat today",
+  ['Hello everyone', "let's really chat today"],
   limits,
 );
 eq(vModified.contentOk, false, 'validator: Interpolation judgment content failed');
 ok(vModified.feedback.includes('inserted'), 'validator: feedback positioning insert');
 
 const vDeleted = validateSegmentation(
-  'It uses backpropagation algorithm',
-  ['It uses the backpropagation algorithm'],
+  'It uses the backpropagation algorithm',
+  ['It uses backpropagation algorithm'],
   limits,
 );
 eq(vDeleted.contentOk, false, 'validator: word deletion judgment content failed');
 ok(vDeleted.feedback.includes('deleted'), 'validator: Feedback positioning delete');
 
-const longCjk = '123456789101234567910';
+const longCjk = '\u4e00\u4e8c\u4e09\u56db\u4e94\u516d\u4e03\u516b\u4e5d\u5341\u4e00\u4e8c\u4e09\u56db\u4e94\u516d\u4e03\u516b\u4e5d\u5341\u58f9';
 const vLength = validateSegmentation(longCjk, [longCjk], limits);
 eq(vLength.contentOk, true, 'validator: Very long but consistent in content');
 eq(vLength.ok, false, 'validator: Failure to pass if the length is too long');
@@ -220,32 +223,33 @@ eq(
 
 // ---------------- validator · compareValidations (#507: Keep the best one) ----------------
 
-const halfLong = 'One, two, three, four, five, six, seven, eight, ninety';
-const cmpOneLong = validateSegmentation(longCjk, [longCjk], limits); // Consistent content, 1 over-long segment
+const halfLong = '\u4e00\u4e8c\u4e09\u56db\u4e94\u516d\u4e03\u516b\u4e5d\u5341';
+const longCjkFix = halfLong + halfLong;
+const cmpOneLong = validateSegmentation(longCjkFix, [longCjkFix], limits); // Consistent content, 1 over-long segment
 const cmpTwoLong = validateSegmentation(
-  longCjk + longCjk,
-  [longCjk, longCjk],
+  longCjkFix + longCjkFix,
+  [longCjkFix, longCjkFix],
   limits,
 ); // Consistent content, 2 over-long segments (2 over each)
 const cmpOneHuge = validateSegmentation(
-  longCjk + longCjk,
-  [longCjk + longCjk],
+  longCjkFix + longCjkFix,
+  [longCjkFix + longCjkFix],
   limits,
 ); // Consistent content, 1 over-long segment (22 over)
-const cmpValid = validateSegmentation(longCjk, [halfLong, halfLong], limits); // Full compliance
+const cmpValid = validateSegmentation(longCjkFix, [halfLong, halfLong], limits); // Full compliance
 const cmpBroken = validateSegmentation(
-  'Hello everyone, let’s chat today',
+  'Hello everyone, let\u2019s chat today',
   ['Hello everyone'],
   limits,
 ); // Truncated, unusable content
 const cmpOvershoot4 = validateSegmentation(
-  longCjk + 'One or two',
-  [longCjk + 'One or two'],
+  longCjkFix + '\u4e00\u4e8c',
+  [longCjkFix + '\u4e00\u4e8c'],
   limits,
 );
 const cmpOvershoot3 = validateSegmentation(
-  longCjk + 'One or two',
-  [longCjk + 'one', 'two'],
+  longCjkFix + '\u4e00\u4e8c',
+  [longCjkFix + '\u4e00', '\u4e8c'],
   limits,
 );
 
@@ -347,7 +351,10 @@ eq(anchorSegmentsToOriginal(driftOriginal, []), null, 'anchor: Empty output is r
 eq(anchorSegmentsToOriginal('', ['abc']), null, 'anchor: Empty original text rejected');
 // Tolerance scales with text size: a single change in short text exceeds the limit, matching the existing "single-word difference is rejected" assertion.
 eq(
-  anchorSegmentsToOriginal('Hello everyone, let’s chat today', ['Hello everyone', 'Let\'s chat today']),
+  anchorSegmentsToOriginal('Hello everyone, let\u2019s chat today', [
+    'Hello everyone',
+    "Let's talk today",
+  ]),
   null,
   'anchor: One change in the short text will not be released',
 );
@@ -646,15 +653,16 @@ eq(reportDelete?.hunks.length, 1, 'diff: One less word, only one difference');
 eq(reportDelete?.hunks[0].original, 'very', 'diff: When deleting between words, the deleted word is given.');
 eq(reportDelete?.hunks[0].produced, '', 'diff: When deleting between words, the model side is empty.');
 
-const reportCjk = describeDifferences('We encountered a strange problem in the production environment', [
-  'In the production environment, we encountered a peculiar problem',
-]);
+const reportCjk = describeDifferences(
+  '\u6211\u4eec\u5728\u751f\u4ea7\u73af\u5883\u9047\u5230\u4e86\u4e00\u4e2a\u5947\u602a\u7684\u95ee\u9898',
+  ['\u6211\u4eec\u5728\u751f\u4ea7\u73af\u5883\u9047\u5230\u4e86\u4e00\u4e2a\u5947\u7279\u7684\u95ee\u9898'],
+);
 eq(reportCjk?.hunks.length, 1, 'diff: CJK Changing one word only makes one difference');
-eq(reportCjk?.hunks[0].original, 'odd', 'diff: CJK does not expand to whole words, only records changed characters');
-eq(reportCjk?.hunks[0].produced, 'special', 'diff: CJK On the model side, only the changed characters are shown.');
+eq(reportCjk?.hunks[0].original, '\u602a', 'diff: CJK does not expand to whole words, only records changed characters');
+eq(reportCjk?.hunks[0].produced, '\u7279', 'diff: CJK On the model side, only the changed characters are shown.');
 ok(
-  !!reportCjk?.hunks[0].before.endsWith('one') &&
-    !!reportCjk?.hunks[0].after.startsWith('strange'),
+  !!reportCjk?.hunks[0].before.endsWith('\u5947') &&
+    !!reportCjk?.hunks[0].after.startsWith('\u7684'),
   'diff: CJK difference with context',
 );
 
@@ -1052,16 +1060,17 @@ ok(
 // ---------------- alignment · exact (word level) ----------------
 
 // Example: hesitant pause splitting numbers (550ms between "three" and "five days" where rules would split; semantic unit should span across).
-const case3Text = 'The entire migration process has taken 35 days, which is much faster than our original expectations.';
+const case3Text =
+  '\u6574\u4e2a\u8fc1\u79fb\u8fc7\u7a0b\u4e00\u5171\u82b1\u4e86\u4e09\u5341\u4e94\u5929\u6bd4\u6211\u4eec\u539f\u672c\u9884\u671f\u7684\u8981\u5feb\u5f97\u591a';
 const case3Words = cjkWords(case3Text, { gaps: { 11: 550, 14: 400 } });
 const case3Aligned = alignSegmentsToWords(case3Words, [
-  'The entire migration process',
-  'It took a total of thirty-five days',
-  'Much faster than we originally expected',
+  '\u6574\u4e2a\u8fc1\u79fb\u8fc7\u7a0b',
+  '\u4e00\u5171\u82b1\u4e86\u4e09\u5341\u4e94\u5929',
+  '\u6bd4\u6211\u4eec\u539f\u672c\u9884\u671f\u7684\u8981\u5feb\u5f97\u591a',
 ]);
 ok(case3Aligned !== null, 'align-word: Alignment successful');
 eq(case3Aligned!.length, 3, 'align-word: Sanjo');
-eq(case3Aligned![1].cue[2], 'It took a total of thirty-five days', 'align-word: semantic unit across pauses');
+eq(case3Aligned![1].cue[2], '\u4e00\u5171\u82b1\u4e86\u4e09\u5341\u4e94\u5929', 'align-word: semantic unit across pauses');
 eq(case3Aligned![1].cue[0], '00:00:01,320', 'align-word: The starting point is the real time of the first word');
 eq(case3Aligned![1].cue[1], '00:00:03,630', 'align-word: The last point is the real time of the last word');
 eq(case3Aligned![1].words!.length, 8, 'align-word: carry word slice');
@@ -1087,13 +1096,13 @@ eq(
 // ---------------- alignment · approximate (cue level) ----------------
 
 const approxCues: TokenTriple[] = [
-  ['00:00:00,000', '00:00:04,000', 'Hello everyone, let’s chat today'],
-  ['00:00:04,000', '00:00:08,000', 'How to learn a language in thirty days'],
+  ['00:00:00,000', '00:00:04,000', '\u5927\u5bb6\u597d\u4eca\u5929\u6211\u4eec\u804a\u804a'],
+  ['00:00:04,000', '00:00:08,000', '\u5982\u4f55\u7528\u4e09\u5341\u5929\u5b66\u4f1a\u8fd9\u95e8\u8bed\u8a00'],
 ];
 const approxAligned = alignSegmentsToCues(approxCues, [
-  'Hello everyone',
-  'Today we talk about how to use thirty days',
-  'learn a language',
+  '\u5927\u5bb6\u597d',
+  '\u4eca\u5929\u6211\u4eec\u804a\u804a\u5982\u4f55\u7528\u4e09\u5341\u5929',
+  '\u5b66\u4f1a\u8fd9\u95e8\u8bed\u8a00',
 ]);
 ok(approxAligned !== null, 'align-cue: Alignment successful');
 eq(approxAligned!.length, 3, 'align-cue: Sanjo');
@@ -1110,7 +1119,7 @@ eq(
 
 // ---------------- windowing ----------------
 
-const uniform = cjkWords('word'.repeat(1200));
+const uniform = cjkWords('\u5b57'.repeat(1200));
 const uniformWindows = splitWordsIntoWindows(uniform);
 eq(
   uniformWindows.map((w) => w.length),
@@ -1123,12 +1132,12 @@ eq(
   'window: No words lost',
 );
 
-const gapped = cjkWords('word'.repeat(700), { gaps: { 100: 5000 } });
+const gapped = cjkWords('\u5b57'.repeat(700), { gaps: { 100: 5000 } });
 const gappedWindows = splitWordsIntoWindows(gapped);
 eq(gappedWindows[0].length, 100, 'window: Chapter-level pause and early cut');
 
 eq(
-  splitWordsIntoWindows(cjkWords('short sentences')).map((w) => w.length),
+  splitWordsIntoWindows(cjkWords('\u77ed\u53e5')).map((w) => w.length),
   [2],
   'window: If it is shorter than the upper limit, the window will not be divided.',
 );
@@ -1150,7 +1159,7 @@ eq(cueRanges[cueRanges.length - 1][1], 60, 'window-cue: Last window covers to th
 
 // Extra-wide cue (30 chars = width 60 > 40) with word-level timestamps -> re-split using real word times, without splitting on inter-word pauses.
 const wideText =
-  'This is a very long subtitle content that contains many text that needs to be re-cut byguardrail.';
+  '\u8fd9\u662f\u4e00\u6761\u975e\u5e38\u957f\u7684\u5b57\u5e55\u5185\u5bb9\u5305\u542b\u4e86\u5f88\u591a\u9700\u8981\u88ab\u62a4\u680f\u91cd\u65b0\u5207\u5206\u7684\u6587\u5b57';
 const wideWords = cjkWords(wideText, { gaps: { 10: 700 } });
 const guarded = applySegmentationGuards(
   [
