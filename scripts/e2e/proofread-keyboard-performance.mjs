@@ -471,18 +471,18 @@ try {
     const toolbar = page.locator('[data-ai-toolbar]');
     const runAi = async (name) => {
       await toolbar
-        .getByRole('button', { name: 'AI Assistant', exact: true })
+        .getByRole('button', { name: 'AI assistant', exact: true })
         .click();
       await page
         .locator('[data-ai-actions]')
         .getByRole('button', { name, exact: true })
         .click();
     };
-    await toolbar.getByRole('button', { name: 'AI Assistant', exact: true }).click();
+    await toolbar.getByRole('button', { name: 'AI assistant', exact: true }).click();
     await page.getByRole('button', { name: 'AI settings', exact: true }).click();
     await page.keyboard.press('Escape');
     const start = performance.now();
-    await runAi('Full text AI Optimize');
+    await runAi('Batch AI Optimize');
     await expect(
       toolbar.getByRole('button', { name: 'Cancel', exact: true }),
     ).toBeVisible();
